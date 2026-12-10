@@ -73,8 +73,8 @@ jobs:
         run: echo "version=$(grep -m1 '^version' app/src-tauri/Cargo.toml | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v7
         with:
+          name: windows
           path: dist
-          merge-multiple: true
       - name: Add the updater
         run: cp tools/update.mjs dist/update.mjs
       - uses: softprops/action-gh-release@v3
@@ -86,6 +86,10 @@ jobs:
           body: |
             Windows 10 (2004+) / 11: portable `.exe`, no installer or admin rights needed.
             Updating: put `update.mjs` next to `OnAir.exe` and run `node update.mjs` (no SmartScreen prompt).
+      - name: Remove stray assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete-asset "v${{ steps.v.outputs.version }}" artifact.tar --repo "$GITHUB_REPOSITORY" -y || true
       - name: Keep only the three newest releases
         env:
           GH_TOKEN: ${{ github.token }}
