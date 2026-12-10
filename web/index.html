@@ -22,6 +22,12 @@ header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-betw
 .logo{width:32px;height:32px;border-radius:9px;background:#E5402F;display:flex;align-items:center;justify-content:center}
 body.off .logo{background:rgba(255,255,255,.16)}
 .pill{display:none;align-items:center;gap:6px;height:24px;padding:0 10px 1px;line-height:1;border-radius:999px;background:rgba(255,77,79,.22);font-size:12px;font-weight:600;color:#FFB1B2}
+.pill>span,.chip>span{display:block}
+@supports (text-box:trim-both cap alphabetic){
+  /* centre by the capital letters themselves, whatever the font's metrics (Segoe UI sits low) */
+  .pill,.chip{padding-bottom:0}
+  .pill>span,.chip>span{text-box:trim-both cap alphabetic}
+}
 .pill i{width:7px;height:7px;border-radius:4px;background:#FF5A5C;animation:blink 1.6s ease-in-out infinite}
 body.live .pill{display:flex}
 @keyframes blink{50%{opacity:.35}}
