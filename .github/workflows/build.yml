@@ -1,0 +1,108 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev pkg-config cmake
+      - name: App unit tests
+        working-directory: app/src-tauri
+        run: cargo test --locked
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Server end-to-end tests (real WebRTC in Chrome)
+        working-directory: server
+        run: |
+          npm ci
+          node test/e2e.mjs
+          node test/page.mjs
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - name: Build portable exe
+        working-directory: app
+        run: npx --yes @tauri-apps/cli@2 build --no-bundle
+      - name: Rename
+        shell: bash
+        run: |
+          VERSION=$(grep -m1 '^version' app/src-tauri/Cargo.toml | cut -d'"' -f2)
+          mkdir dist
+          cp app/src-tauri/target/release/on-air.exe "dist/OnAir-${VERSION}-windows-x64.exe"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows
+          path: dist/*
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: windows
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Version
+        id: v
+        run: echo "version=$(grep -m1 '^version' app/src-tauri/Cargo.toml | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ steps.v.outputs.version }}
+          name: On Air ${{ steps.v.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          files: dist/*
+          body: |
+            Windows 10 (2004+) / 11: portable `.exe`, no installer or admin rights needed.
+      - name: Keep only the three newest releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq '.[].tagName' \
+            | sort -V -r | tail -n +4 \
+            | while read -r tag; do
+                echo "Deleting old release $tag"
+                gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+              done
+
+  pages:
+    if: github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web
+      - id: deploy
+        uses: actions/deploy-pages@v4

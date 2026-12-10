@@ -1,0 +1,19 @@
+{
+  "name": "on-air-server",
+  "version": "1.0.0",
+  "description": "On Air relay server",
+  "scripts": {
+    "start": "node src/index.mjs",
+    "test": "node test/e2e.mjs"
+  },
+  "dependencies": {
+    "werift": "^0.29.3",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "opusscript": "^0.1.1",
+    "playwright-core": "^1.65.2"
+  },
+  "private": true,
+  "type": "module"
+}

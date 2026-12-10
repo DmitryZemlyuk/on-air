@@ -1,0 +1,14 @@
+services:
+  on-air:
+    build: .
+    container_name: on-air
+    restart: unless-stopped
+    # host network: WebRTC needs the UDP port range reachable directly
+    network_mode: host
+    env_file: .env
+    volumes:
+      - ./data:/data
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options: { max-size: "2m", max-file: "2" }

@@ -1,0 +1,175 @@
+//! "Now playing" from the Windows media controls (the same source as the volume flyout):
+//! title, artist, cover and position for apps that publish them (Spotify, browsers...).
+
+use crate::core::Track;
+
+pub struct Info {
+    /// Lowercase AppUserModelID ("spotify.exe", "chrome", "308046b0af4a39cb"...).
+    pub aumid: String,
+    pub track: Track,
+    /// Cover bytes and MIME type, only fetched when asked for.
+    pub cover: Option<(Vec<u8>, String)>,
+}
+
+/// Does a media session (by AppUserModelID) belong to this executable?
+pub fn aumid_matches(aumid: &str, exe: &str) -> bool {
+    let a = aumid.to_lowercase();
+    let stem = exe.strip_suffix(".exe").unwrap_or(exe).to_lowercase();
+    if stem.is_empty() {
+        return false;
+    }
+    if a == exe || a == stem || a.contains(&format!("{stem}.exe")) {
+        return true;
+    }
+    // Store apps: "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"
+    if let Some(app) = a.rsplit('!').next() {
+        if app == stem {
+            return true;
+        }
+    }
+    match stem.as_str() {
+        "firefox" => a == "308046b0af4a39cb" || a.contains("firefox"),
+        "msedge" => a.contains("msedge"),
+        "chrome" => a == "chrome" || a.starts_with("chrome"),
+        "vlc" => a.contains("videolan.vlc"),
+        "music.ui" | "microsoft.media.player" => a.contains("zunemusic"),
+        "yandexmusic" => a.contains("yandex") && a.contains("music"),
+        _ => a.contains(&stem) && stem.len() >= 4,
+    }
+}
+
+/// Call once on the thread that reads media info.
+#[cfg(windows)]
+pub fn init_thread() {
+    // SAFETY: plain apartment initialisation; an "already initialised" error is fine.
+    unsafe {
+        let _ = windows::Win32::System::WinRT::RoInitialize(windows::Win32::System::WinRT::RO_INIT_MULTITHREADED);
+    }
+}
+
+#[cfg(not(windows))]
+pub fn init_thread() {}
+
+/// Reads every media session. `want_cover` lists AUMIDs whose cover should be loaded.
+#[cfg(windows)]
+pub fn read(want_cover: &dyn Fn(&str, &Track) -> bool) -> Vec<Info> {
+    match read_inner(want_cover) {
+        Ok(v) => v,
+        Err(e) => {
+            log::debug!("media sessions: {e}");
+            Vec::new()
+        }
+    }
+}
+
+#[cfg(windows)]
+fn read_inner(want_cover: &dyn Fn(&str, &Track) -> bool) -> windows::core::Result<Vec<Info>> {
+    use windows::Media::Control::{
+        GlobalSystemMediaTransportControlsSessionManager as Manager, GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
+    };
+    let mgr = Manager::RequestAsync()?.join()?;
+    let sessions = mgr.GetSessions()?;
+    let mut out = Vec::new();
+    for i in 0..sessions.Size()? {
+        let s = sessions.GetAt(i)?;
+        let aumid = s.SourceAppUserModelId()?.to_string().to_lowercase();
+        let Ok(props) = s.TryGetMediaPropertiesAsync().and_then(|a| a.join()) else { continue };
+        let title = props.Title().map(|h| h.to_string()).unwrap_or_default();
+        let mut artist = props.Artist().map(|h| h.to_string()).unwrap_or_default();
+        if artist.is_empty() {
+            artist = props.AlbumArtist().map(|h| h.to_string()).unwrap_or_default();
+        }
+        let playing = s.GetPlaybackInfo().and_then(|p| p.PlaybackStatus()).map(|st| st == Status::Playing).unwrap_or(false);
+        let (mut position, mut duration) = (None, None);
+        if let Ok(tl) = s.GetTimelineProperties() {
+            let start = tl.StartTime().map(|t| t.Duration).unwrap_or(0);
+            let end = tl.EndTime().map(|t| t.Duration).unwrap_or(0);
+            let pos = tl.Position().map(|t| t.Duration).unwrap_or(0);
+            if end > start {
+                let mut p = (pos - start) as f64 / 1e7;
+                // The position is a snapshot from LastUpdatedTime; move it forward.
+                if playing {
+                    if let Ok(upd) = tl.LastUpdatedTime() {
+                        let now_ft = filetime_now();
+                        let dt = (now_ft - upd.UniversalTime) as f64 / 1e7;
+                        if (0.0..36_000.0).contains(&dt) {
+                            p += dt;
+                        }
+                    }
+                }
+                let d = (end - start) as f64 / 1e7;
+                position = Some(p.clamp(0.0, d));
+                duration = Some(d);
+            }
+        }
+        let track = Track { title, artist, position, duration, playing, cover_id: 0 };
+        let cover = if want_cover(&aumid, &track) { props.Thumbnail().ok().and_then(|r| read_thumbnail(&r).ok()) } else { None };
+        out.push(Info { aumid, track, cover });
+    }
+    Ok(out)
+}
+
+#[cfg(windows)]
+fn read_thumbnail(r: &windows::Storage::Streams::IRandomAccessStreamReference) -> windows::core::Result<(Vec<u8>, String)> {
+    use windows::Storage::Streams::DataReader;
+    let stream = r.OpenReadAsync()?.join()?;
+    let size = stream.Size()? as u32;
+    if size == 0 || size > 1_000_000 {
+        return Err(windows::Win32::Foundation::E_FAIL.into());
+    }
+    let mime = stream.ContentType().map(|h| h.to_string()).unwrap_or_else(|_| "image/png".into());
+    let reader = DataReader::CreateDataReader(&stream)?;
+    reader.LoadAsync(size)?.join()?;
+    let mut buf = vec![0u8; size as usize];
+    reader.ReadBytes(&mut buf)?;
+    Ok((buf, mime))
+}
+
+/// Now as a Windows FILETIME (100 ns since 1601), the unit of DateTime.UniversalTime.
+#[cfg(windows)]
+fn filetime_now() -> i64 {
+    let unix_100ns = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as i64 / 100)
+        .unwrap_or(0);
+    unix_100ns + 116_444_736_000_000_000
+}
+
+/// Development on other systems: the test tone has fake track info.
+#[cfg(not(windows))]
+pub fn read(_want_cover: &dyn Fn(&str, &Track) -> bool) -> Vec<Info> {
+    if !crate::apps::fake_enabled() {
+        return Vec::new();
+    }
+    let t = crate::core::now_ms() as f64 / 1000.0;
+    let n = (t / 30.0) as u64;
+    vec![Info {
+        aumid: "test-tone".into(),
+        track: Track {
+            title: format!("Test tone #{}", n % 100),
+            artist: "On Air".into(),
+            position: Some(t % 30.0),
+            duration: Some(30.0),
+            playing: true,
+            cover_id: 0,
+        },
+        cover: None,
+    }]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn matching() {
+        assert!(aumid_matches("Spotify.exe", "spotify.exe"));
+        assert!(aumid_matches("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "spotify.exe"));
+        assert!(aumid_matches("Chrome", "chrome.exe"));
+        assert!(aumid_matches("MSEdge", "msedge.exe"));
+        assert!(aumid_matches("308046B0AF4A39CB", "firefox.exe"));
+        assert!(!aumid_matches("Chrome", "spotify.exe"));
+        assert!(!aumid_matches("Spotify.exe", "chrome.exe"));
+        assert!(aumid_matches("test-tone", "test-tone"));
+    }
+}

@@ -1,0 +1,6 @@
+node_modules/
+app/src-tauri/target/
+app/src-tauri/gen/
+server/data/
+server/.env
+.DS_Store

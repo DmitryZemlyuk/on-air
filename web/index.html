@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#120D1C">
+<title>On Air</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23E5402F'/%3E%3Ccircle cx='16' cy='16' r='4' fill='white'/%3E%3Cpath d='M9.5 9.5a9 9 0 0 0 0 13M22.5 9.5a9 9 0 0 1 0 13' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{--c1:255,106,92;--c2:122,60,255;--c3:255,179,107;--glass:rgba(255,255,255,.08);--line:rgba(255,255,255,.16);--muted:rgba(255,255,255,.7)}
+*{box-sizing:border-box}
+html{scrollbar-width:none}
+html::-webkit-scrollbar{display:none}
+body{margin:0;min-height:100vh;min-height:100dvh;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",Roboto,Inter,sans-serif;color:#fff;background:#120D1C;-webkit-font-smoothing:antialiased}
+.bg{position:fixed;inset:0;z-index:-1;transition:background 1.2s ease;background:radial-gradient(circle at 18% 22%,rgba(var(--c1),.55) 0,transparent 42%),radial-gradient(circle at 82% 70%,rgba(var(--c2),.55) 0,transparent 45%),radial-gradient(circle at 60% 10%,rgba(var(--c3),.35) 0,transparent 35%),#120D1C}
+body.off .bg{background:radial-gradient(circle at 20% 20%,rgba(90,110,160,.45) 0,transparent 45%),radial-gradient(circle at 80% 80%,rgba(80,70,130,.45) 0,transparent 50%),#101218}
+.wrap{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;gap:28px;padding:max(20px,env(safe-area-inset-top)) clamp(16px,4vw,48px) max(24px,env(safe-area-inset-bottom))}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:600}
+.logo{width:32px;height:32px;border-radius:9px;background:#E5402F;display:flex;align-items:center;justify-content:center}
+body.off .logo{background:rgba(255,255,255,.16)}
+.pill{display:none;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(255,77,79,.22);font-size:12px;font-weight:600;color:#FFB1B2}
+.pill i{width:7px;height:7px;border-radius:4px;background:#FF5A5C;animation:blink 1.6s ease-in-out infinite}
+body.live .pill{display:flex}
+@keyframes blink{50%{opacity:.35}}
+.langs{display:flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid var(--line);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.langs button{min-width:44px;height:32px;border:0;border-radius:999px;background:transparent;color:#fff;font:600 13px/1 inherit;font-family:inherit;cursor:pointer}
+.langs button[aria-pressed=true]{background:rgba(255,255,255,.92);color:#120D1C}
+main{flex:1;display:flex;align-items:center;justify-content:center}
+.card{width:100%;max-width:920px;border-radius:32px;padding:32px;background:var(--glass);border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 30px 80px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%)}
+.player{display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+.cover{flex:0 0 300px;max-width:100%;aspect-ratio:1;border-radius:20px;box-shadow:0 20px 50px rgba(0,0,0,.4);background:radial-gradient(circle at 30% 30%,rgba(var(--c3),1) 0,transparent 55%),linear-gradient(135deg,rgb(var(--c1)),rgb(var(--c2)));background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.85);overflow:hidden}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.info{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:20px}
+.src{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.badge{width:18px;height:18px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;flex-shrink:0}
+h1{margin:0;font-size:40px;line-height:1.1;font-weight:700;letter-spacing:-.5px;overflow-wrap:anywhere}
+.artist{font-size:20px;color:rgba(255,255,255,.78);overflow-wrap:anywhere}
+.titles{display:flex;flex-direction:column;gap:8px}
+.prog{display:flex;flex-direction:column;gap:6px}
+.bar{height:4px;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden}
+.bar div{height:100%;width:0;background:#fff;border-radius:2px}
+.times{display:flex;justify-content:space-between;font-size:12px;color:rgba(255,255,255,.65);font-variant-numeric:tabular-nums}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:20px}
+.play{width:64px;height:64px;flex-shrink:0;border:0;border-radius:32px;background:#fff;color:#120D1C;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer;transition:transform .15s}
+.play:active{transform:scale(.95)}
+.state{display:flex;flex-direction:column;gap:2px}
+.state b{font-size:15px;font-weight:600}
+.state span{font-size:13px;color:rgba(255,255,255,.68)}
+.vol{flex:1 1 160px;min-width:140px;display:flex;align-items:center;gap:10px;color:rgba(255,255,255,.8)}
+.vol button{border:0;background:none;color:inherit;padding:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;margin:-12px}
+input[type=range]{flex:1;min-width:0;accent-color:#fff;height:24px}
+.stats{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding-top:16px;border-top:1px solid rgba(255,255,255,.14);font-size:13px;color:rgba(255,255,255,.75)}
+.stats span{display:flex;align-items:center;gap:6px}
+footer{text-align:center;font-size:12px;color:rgba(255,255,255,.55)}
+.msg{max-width:440px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}
+.msg .ic{width:72px;height:72px;border-radius:36px;background:rgba(255,255,255,.10);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.85)}
+.msg h2{margin:0;font-size:24px;font-weight:700}
+.msg p{margin:0;font-size:15px;line-height:1.45;color:var(--muted)}
+.chip{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.08);font-size:13px;color:rgba(255,255,255,.8)}
+.chip i{width:8px;height:8px;border-radius:4px;background:#F2B84B;animation:blink 1.6s ease-in-out infinite}
+form.join{display:flex;flex-direction:column;gap:12px;width:100%}
+form.join label{font-size:13px;color:var(--muted);text-align:left}
+form.join input{height:48px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.2);color:#fff;font:16px inherit;font-family:inherit;padding:0 16px;outline:none}
+form.join input:focus{border-color:rgba(255,255,255,.5)}
+.btn{height:48px;border:0;border-radius:14px;background:#fff;color:#120D1C;font:600 16px inherit;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+[hidden]{display:none!important}
+.sb{position:fixed;right:3px;top:0;width:5px;border-radius:3px;background:rgba(255,255,255,.45);opacity:0;transition:opacity .4s;pointer-events:none;z-index:9}
+.sb.on{opacity:1;transition:opacity .1s}
+@media (max-width:640px){
+  .wrap{gap:20px}
+  .card{padding:20px;border-radius:28px}
+  .player{gap:20px}
+  .cover{flex-basis:100%;max-width:300px;margin:0 auto}
+  h1{font-size:26px}
+  .artist{font-size:16px}
+  .controls{gap:16px}
+  .state{display:none}
+}
+</style>
+</head>
+<body class="off">
+<div class="bg"></div>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo"><svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M4.34 4.34a.5.5 0 0 1 .71.71 7 7 0 0 0 0 9.9.5.5 0 0 1-.7.7 8 8 0 0 1 0-11.3m10.61 0c.2-.2.51-.2.7 0a8 8 0 0 1 0 11.32.5.5 0 1 1-.7-.71 7 7 0 0 0 0-9.9.5.5 0 0 1 0-.7M6.3 6.3a.5.5 0 0 1 .7.7 4.25 4.25 0 0 0 0 6.02.5.5 0 0 1-.7.7 5.25 5.25 0 0 1 0-7.42m6.71 0c.2-.2.52-.2.71 0a5.25 5.25 0 0 1 0 7.42.5.5 0 0 1-.7-.7 4.25 4.25 0 0 0 0-6.02.5.5 0 0 1 0-.7m-3 2.46a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5"/></svg></div>
+      <span>On Air</span>
+      <span class="pill"><i></i><span data-t="live"></span></span>
+    </div>
+    <div class="langs" role="group" aria-label="Language">
+      <button type="button" data-lang="uk">UA</button>
+      <button type="button" data-lang="ru">RU</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card" id="v-join" hidden>
+      <form class="msg join" id="joinForm">
+        <div class="ic"><svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12v7a3 3 0 0 1-2.82 3H16a1 1 0 0 1-1-.88V15a1 1 0 0 1 .88-1h4.62v-2a8.5 8.5 0 0 0-17 0v2H8a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a3 3 0 0 1-3-3v-7a10 10 0 1 1 20 0v7zM7.5 15.5h-4V19c0 .83.67 1.5 1.5 1.5h2.5zm13 0h-4v5H19c.78 0 1.42-.6 1.5-1.36V15.5"/></svg></div>
+        <h2 data-t="joinTitle"></h2>
+        <p data-t="joinText"></p>
+        <label for="name" data-t="nameLabel"></label>
+        <input id="name" name="name" maxlength="24" autocomplete="nickname" required>
+        <button class="btn" type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5.27c0-1.7 1.83-2.79 3.33-1.97l12.36 6.72a2.25 2.25 0 0 1 0 3.96L8.33 20.7A2.25 2.25 0 0 1 5 18.73z"/></svg><span data-t="listen"></span></button>
+      </form>
+    </section>
+
+    <section class="card" id="v-player" hidden>
+      <div class="player">
+        <div class="cover" id="cover" role="img" aria-label=""><svg width="72" height="72" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M14.7 2.23a1 1 0 0 1 1.3.95V13.5a2.5 2.5 0 1 1-1-2V6.18L8 8.37v7.13a2.5 2.5 0 1 1-1-2V5.37a1 1 0 0 1 .7-.96zM8 7.32l7-2.19V3.18L8 5.37zM5.5 14a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m6.5-.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0"/></svg></div>
+        <div class="info">
+          <div class="titles">
+            <span class="src" id="src"></span>
+            <h1 id="title"></h1>
+            <span class="artist" id="artist"></span>
+          </div>
+          <div class="prog" id="prog" hidden>
+            <div class="bar"><div id="barFill"></div></div>
+            <div class="times"><span id="tPos">0:00</span><span id="tDur">0:00</span></div>
+          </div>
+          <div class="controls">
+            <button class="play" id="playBtn" type="button">
+              <span id="icPause"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.75 3C4.78 3 4 3.78 4 4.75v14.5c0 .97.78 1.75 1.75 1.75h3.5c.96 0 1.75-.78 1.75-1.75V4.75C11 3.78 10.2 3 9.25 3zm9 0C13.78 3 13 3.78 13 4.75v14.5c0 .97.78 1.75 1.75 1.75h3.5c.96 0 1.75-.78 1.75-1.75V4.75C20 3.78 19.2 3 18.25 3z"/></svg></span>
+              <span id="icPlay" hidden><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5.27c0-1.7 1.83-2.79 3.33-1.97l12.36 6.72a2.25 2.25 0 0 1 0 3.96L8.33 20.7A2.25 2.25 0 0 1 5 18.73z"/></svg></span>
+            </button>
+            <div class="state"><b id="stTitle"></b><span id="stSub"></span></div>
+            <div class="vol">
+              <button type="button" id="muteBtn"><span id="icVol"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 4.25a1.25 1.25 0 0 0-2.08-.93L8.42 7.3a.8.8 0 0 1-.49.19H4.25C3.01 7.5 2 8.5 2 9.75v4.5c0 1.24 1 2.25 2.25 2.25h3.68q.28 0 .5.19l4.49 3.99c.8.72 2.08.14 2.08-.93zM9.42 8.43l4.08-3.62v14.38l-4.08-3.63A2.3 2.3 0 0 0 7.93 15H4.25a.75.75 0 0 1-.75-.75v-4.5c0-.42.34-.75.75-.75h3.68c.55 0 1.08-.2 1.5-.57M19 5.9a.75.75 0 0 1 1.05.15 10 10 0 0 1 0 11.9.75.75 0 1 1-1.2-.9 8.5 8.5 0 0 0 0-10.1.75.75 0 0 1 .15-1.05m-1.85 2.47a.75.75 0 0 1 1.02.3 7 7 0 0 1 0 6.66.75.75 0 0 1-1.32-.72 5.5 5.5 0 0 0 0-5.22.75.75 0 0 1 .3-1.02"/></svg></span><span id="icMute" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.92 3.32c.8-.72 2.08-.15 2.08.93v15.5a1.25 1.25 0 0 1-2.08.93l-4.5-4a.8.8 0 0 0-.49-.18H4.25C3.01 16.5 2 15.49 2 14.25v-4.5C2 8.5 3 7.5 4.25 7.5h3.68q.28 0 .5-.2zm.58 1.49L9.42 8.43c-.4.37-.94.57-1.49.57H4.25a.75.75 0 0 0-.75.75v4.5c0 .41.34.75.75.75h3.68c.55 0 1.08.2 1.5.56l4.07 3.63zm2.72 4.4c.3-.28.77-.28 1.06 0L19 10.95l1.72-1.72a.75.75 0 1 1 1.06 1.06L20.06 12l1.72 1.72a.75.75 0 0 1-1.06 1.06L19 13.06l-1.72 1.72a.75.75 0 1 1-1.06-1.06L17.94 12l-1.72-1.72a.75.75 0 0 1 0-1.06"/></svg></span></button>
+              <input type="range" id="vol" min="0" max="100" value="80">
+            </div>
+          </div>
+          <div class="stats">
+            <span><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M4.5 6.75a2.25 2.25 0 1 1 4.5 0 2.25 2.25 0 0 1-4.5 0M6.75 3.5a3.25 3.25 0 1 0 0 6.5 3.25 3.25 0 0 0 0-6.5m5.69 11.65q.79.33 2.06.35c1.88 0 2.92-.67 3.47-1.43a3 3 0 0 0 .53-1.5v-.07c0-.83-.67-1.5-1.5-1.5h-4.63q.36.44.53 1H17c.28 0 .5.22.5.5v.1l-.04.22q-.05.29-.3.66c-.33.46-1.04 1.02-2.66 1.02q-1.08-.01-1.69-.28-.12.43-.37.93M1.5 13c0-1.1.9-2 2-2H10a2 2 0 0 1 2 2v.08l-.01.18q-.01.17-.08.45c-.08.37-.25.86-.6 1.36-.7 1.01-2.05 1.93-4.56 1.93s-3.87-.92-4.57-1.93a4 4 0 0 1-.68-1.99V13m1 .06v.1l.06.33c.07.27.2.64.45 1C3.49 15.2 4.5 16 6.75 16s3.26-.8 3.74-1.5a3 3 0 0 0 .5-1.42l.01-.02V13a1 1 0 0 0-1-1H3.5a1 1 0 0 0-1 1zM13 7.5a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0M14.5 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5"/></svg><span id="nListen"></span></span>
+            <span id="latWrap" hidden><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.2 2.77C6.31 2.31 6.73 2 7.2 2h5.25c.73 0 1.24.71 1 1.4L12.22 7h2.56c.95 0 1.4 1.14.77 1.81l-8.68 8.86c-.76.79-2.06.06-1.8-1L6.23 12H4.96c-.7 0-1.21-.68-1.02-1.36zM7.2 3a.1.1 0 0 0-.06.05L4.9 10.92q0 .07.06.08h1.91a.5.5 0 0 1 .49.62l-1.33 5.3v.04l.03.03.04.01h.01l.03-.02 8.68-8.86.01-.03v-.05l-.03-.03-.03-.01H11.5a.5.5 0 0 1-.47-.67l1.5-4.25a.06.06 0 0 0-.07-.08z"/></svg><span id="lat"></span></span>
+            <span><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M14.7 2.23a1 1 0 0 1 1.3.95V13.5a2.5 2.5 0 1 1-1-2V6.18L8 8.37v7.13a2.5 2.5 0 1 1-1-2V5.37a1 1 0 0 1 .7-.96zM8 7.32l7-2.19V3.18L8 5.37zM5.5 14a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m6.5-.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0"/></svg>Opus 128</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="v-msg" hidden>
+      <div class="msg">
+        <div class="ic" id="msgIcon"></div>
+        <h2 id="msgTitle"></h2>
+        <p id="msgText"></p>
+        <div class="chip" id="msgChip" hidden><i></i><span id="msgChipText"></span></div>
+        <button class="btn" type="button" id="msgBtn" hidden></button>
+      </div>
+    </section>
+  </main>
+
+  <footer data-t="private"></footer>
+</div>
+<div class="sb" id="sb"></div>
+
+<template id="ic-off"><svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.92 3.32c.8-.72 2.08-.15 2.08.93v15.5a1.25 1.25 0 0 1-2.08.93l-4.5-4a.8.8 0 0 0-.49-.18H4.25C3.01 16.5 2 15.49 2 14.25v-4.5C2 8.5 3 7.5 4.25 7.5h3.68q.28 0 .5-.2zm.58 1.49L9.42 8.43c-.4.37-.94.57-1.49.57H4.25a.75.75 0 0 0-.75.75v4.5c0 .41.34.75.75.75h3.68c.55 0 1.08.2 1.5.56l4.07 3.63zm2.72 4.4c.3-.28.77-.28 1.06 0L19 10.95l1.72-1.72a.75.75 0 1 1 1.06 1.06L20.06 12l1.72 1.72a.75.75 0 0 1-1.06 1.06L19 13.06l-1.72 1.72a.75.75 0 1 1-1.06-1.06L17.94 12l-1.72-1.72a.75.75 0 0 1 0-1.06"/></svg></template>
+<template id="ic-key"><svg width="32" height="32" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M15 6a1 1 0 1 1-2 0 1 1 0 0 1 2 0m-2.5-4a5.45 5.45 0 0 0-5.38 6.67q.08.42-.14.64l-4.54 4.54A1.5 1.5 0 0 0 2 14.91v1.59c0 .83.67 1.5 1.5 1.5h2c.83 0 1.5-.67 1.5-1.5V16h1a1 1 0 0 0 1-1v-1h1a1 1 0 0 0 1-1v-.18q.75.19 1.5.18c3.08 0 5.5-2.42 5.5-5.5S15.58 2 12.5 2M8 7.5C8 4.98 9.98 3 12.5 3S17 4.98 17 7.5 15.02 12 12.5 12q-1 .01-1.78-.35a.5.5 0 0 0-.72.45v.9H9a1 1 0 0 0-1 1v1H7a1 1 0 0 0-1 1v.5a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1-.5-.5v-1.59a.5.5 0 0 1 .15-.35l4.54-4.54c.43-.43.52-1.04.4-1.56Q8 8 8 7.5"/></svg></template>
+<template id="ic-full"><svg width="32" height="32" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M4.5 6.75a2.25 2.25 0 1 1 4.5 0 2.25 2.25 0 0 1-4.5 0M6.75 3.5a3.25 3.25 0 1 0 0 6.5 3.25 3.25 0 0 0 0-6.5m5.69 11.65q.79.33 2.06.35c1.88 0 2.92-.67 3.47-1.43a3 3 0 0 0 .53-1.5v-.07c0-.83-.67-1.5-1.5-1.5h-4.63q.36.44.53 1H17c.28 0 .5.22.5.5v.1l-.04.22q-.05.29-.3.66c-.33.46-1.04 1.02-2.66 1.02q-1.08-.01-1.69-.28-.12.43-.37.93M1.5 13c0-1.1.9-2 2-2H10a2 2 0 0 1 2 2v.08l-.01.18q-.01.17-.08.45c-.08.37-.25.86-.6 1.36-.7 1.01-2.05 1.93-4.56 1.93s-3.87-.92-4.57-1.93a4 4 0 0 1-.68-1.99V13m1 .06v.1l.06.33c.07.27.2.64.45 1C3.49 15.2 4.5 16 6.75 16s3.26-.8 3.74-1.5a3 3 0 0 0 .5-1.42l.01-.02V13a1 1 0 0 0-1-1H3.5a1 1 0 0 0-1 1zM13 7.5a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0M14.5 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5"/></svg></template>
+<template id="ic-wait"><svg width="32" height="32" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M11.41 3.64a.5.5 0 0 0 0-.71L9.3.8a.5.5 0 0 0-.7.7l1 1a7.5 7.5 0 0 0-4.08 13.5.5.5 0 0 0 .6-.8A6.5 6.5 0 0 1 10.14 3.5L8.59 5.04a.5.5 0 0 0 .7.7zM8.6 16.36a.5.5 0 0 0 0 .71l2.12 2.12a.5.5 0 0 0 .7-.7l-1-1a7.5 7.5 0 0 0 4.07-13.5.5.5 0 1 0-.59.8q.37.28.7.61a6.5 6.5 0 0 1-4.73 11.1l1.55-1.55a.5.5 0 1 0-.7-.7z"/></svg></template>
+
+<script>
+(() => {
+'use strict';
+const T = {
+  uk: { live: 'В ефірі', joinTitle: 'Слухати ефір', joinText: 'Як вас звати? Ім’я побачить лише той, хто веде ефір.', nameLabel: 'Ваше ім’я', listen: 'Слухати',
+    from: (h, a) => h && a ? `${h} транслює з ${a}` : h ? `${h} у ефірі` : a ? `З ${a}` : '', nothing: 'Звук ефіру', nothingSub: 'Назву треку не показують',
+    listening: 'Ви слухаєте ефір', listeningSub: 'Звук іде майже наживо', paused: 'Пауза', pausedSub: 'Натисніть, щоб продовжити',
+    pause: 'Пауза', play: 'Слухати', mute: 'Вимкнути звук', unmute: 'Увімкнути звук', volume: 'Гучність',
+    n: (n) => `${n} ${plural(n, 'слухач', 'слухачі', 'слухачів')}`, lat: (s) => `Затримка ${s} с`,
+    offTitle: 'Зараз не в ефірі', offText: (h) => `${h || 'Ведучий'} поки нічого не транслює. Залиште сторінку відкритою – звук увімкнеться, щойно почнеться ефір.`, wait: 'Чекаємо на ефір',
+    keyTitle: 'Посилання більше не працює', keyText: 'Попросіть нове посилання в того, хто веде ефір.',
+    fullTitle: 'Усі місця зайняті', fullText: 'Зараз слухає максимальна кількість людей. Спробуємо підключитися знову за хвилину.',
+    connTitle: 'Підключаємося…', connText: 'Секунду, з’єднуємося з ефіром.',
+    errTitle: 'Немає з’єднання', errText: 'Не вдалося підключитися до сервера. Пробуємо знову.', retry: 'Спробувати зараз',
+    badLink: 'Посилання неповне', badLinkText: 'Відкрийте посилання повністю, як його надіслали.',
+    private: 'Посилання особисте – не передавайте його іншим', cover: 'Обкладинка' },
+  ru: { live: 'В эфире', joinTitle: 'Слушать эфир', joinText: 'Как вас зовут? Имя увидит только тот, кто ведёт эфир.', nameLabel: 'Ваше имя', listen: 'Слушать',
+    from: (h, a) => h && a ? `${h} транслирует из ${a}` : h ? `${h} в эфире` : a ? `Из ${a}` : '', nothing: 'Звук эфира', nothingSub: 'Название трека скрыто',
+    listening: 'Вы слушаете эфир', listeningSub: 'Звук идёт почти вживую', paused: 'Пауза', pausedSub: 'Нажмите, чтобы продолжить',
+    pause: 'Пауза', play: 'Слушать', mute: 'Выключить звук', unmute: 'Включить звук', volume: 'Громкость',
+    n: (n) => `${n} ${plural(n, 'слушатель', 'слушателя', 'слушателей')}`, lat: (s) => `Задержка ${s} с`,
+    offTitle: 'Сейчас не в эфире', offText: (h) => `${h || 'Ведущий'} пока ничего не транслирует. Оставьте страницу открытой – звук включится, как только начнётся эфир.`, wait: 'Ждём начала эфира',
+    keyTitle: 'Ссылка больше не работает', keyText: 'Попросите новую ссылку у того, кто ведёт эфир.',
+    fullTitle: 'Все места заняты', fullText: 'Сейчас слушает максимум людей. Попробуем подключиться снова через минуту.',
+    connTitle: 'Подключаемся…', connText: 'Секунду, соединяемся с эфиром.',
+    errTitle: 'Нет соединения', errText: 'Не удалось подключиться к серверу. Пробуем снова.', retry: 'Попробовать сейчас',
+    badLink: 'Ссылка неполная', badLinkText: 'Откройте ссылку целиком, как её прислали.',
+    private: 'Ссылка личная – не передавайте её другим', cover: 'Обложка' },
+  en: { live: 'On air', joinTitle: 'Listen live', joinText: 'What’s your name? Only the host will see it.', nameLabel: 'Your name', listen: 'Listen',
+    from: (h, a) => h && a ? `${h} is streaming from ${a}` : h ? `${h} is on air` : a ? `From ${a}` : '', nothing: 'Live audio', nothingSub: 'Track name is hidden',
+    listening: 'You’re listening', listeningSub: 'Audio is almost real-time', paused: 'Paused', pausedSub: 'Tap to resume',
+    pause: 'Pause', play: 'Listen', mute: 'Mute', unmute: 'Unmute', volume: 'Volume',
+    n: (n) => `${n} listening`, lat: (s) => `Latency ${s} s`,
+    offTitle: 'Not on air right now', offText: (h) => `${h || 'The host'} isn’t streaming yet. Keep this page open – audio starts as soon as the stream does.`, wait: 'Waiting for the stream',
+    keyTitle: 'This link no longer works', keyText: 'Ask the host for a new link.',
+    fullTitle: 'All spots are taken', fullText: 'The listener limit is reached. We’ll try again in a minute.',
+    connTitle: 'Connecting…', connText: 'Just a second.',
+    errTitle: 'No connection', errText: 'Couldn’t reach the server. Retrying.', retry: 'Retry now',
+    badLink: 'Incomplete link', badLinkText: 'Open the full link exactly as it was sent.',
+    private: 'This link is personal – please don’t share it', cover: 'Cover' }
+};
+function plural(n, one, few, many) { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; }
+
+const $ = (id) => document.getElementById(id);
+const store = { get: (k, d) => { try { return localStorage.getItem('onair.' + k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('onair.' + k, v); } catch {} } };
+let lang = store.get('lang', null) || ((navigator.language || 'ru').slice(0, 2) === 'uk' ? 'uk' : (navigator.language || '').startsWith('en') ? 'en' : 'ru');
+if (!T[lang]) lang = 'ru';
+const t = (k, ...a) => { const v = T[lang][k]; return typeof v === 'function' ? v(...a) : v; };
+
+// link: #s=<api host>&k=<key>
+const hp = new URLSearchParams(location.hash.slice(1));
+const apiHost = (hp.get('s') || '').replace(/[^a-z0-9.\-:]/gi, '');
+const key = (hp.get('k') || '').replace(/[^A-Za-z0-9_\-]/g, '');
+const API = apiHost ? (/^(localhost|127\.)/.test(apiHost) ? 'http://' : 'https://') + apiHost : '';
+const api = (p, q = '') => `${API}${p}?k=${encodeURIComponent(key)}${q}`;
+
+const S = { view: null, msg: null, live: false, meta: {}, n: 0, pc: null, dc: null, id: null, audio: new Audio(), paused: false, clockSkew: 0, retry: null, backoff: 2000, coverV: -1 };
+S.audio.autoplay = true;
+
+function show(view) {
+  for (const v of ['join', 'player', 'msg']) $('v-' + v).hidden = v !== view;
+  S.view = view;
+}
+function message(kind) {
+  S.msg = kind;
+  const m = { off: ['ic-off', 'offTitle', 'offText', 'wait'], key: ['ic-key', 'keyTitle', 'keyText'], full: ['ic-full', 'fullTitle', 'fullText'],
+    conn: ['ic-wait', 'connTitle', 'connText'], err: ['ic-wait', 'errTitle', 'errText', null, 'retry'], link: ['ic-key', 'badLink', 'badLinkText'] }[kind];
+  $('msgIcon').innerHTML = document.getElementById(m[0]).innerHTML;
+  $('msgTitle').textContent = t(m[1]);
+  $('msgText').textContent = t(m[2], S.meta.host);
+  $('msgChip').hidden = !m[3]; if (m[3]) $('msgChipText').textContent = t(m[3]);
+  $('msgBtn').hidden = !m[4]; if (m[4]) $('msgBtn').textContent = t(m[4]);
+  show('msg');
+}
+function setBody() {
+  document.body.classList.toggle('live', S.live && S.view === 'player');
+  document.body.classList.toggle('off', !(S.live && S.view === 'player'));
+}
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
+  for (const b of document.querySelectorAll('.langs button')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+  $('vol').setAttribute('aria-label', t('volume'));
+  $('cover').setAttribute('aria-label', t('cover'));
+  if (S.view === 'msg' && S.msg) message(S.msg);
+  renderMeta(); renderState();
+}
+for (const b of document.querySelectorAll('.langs button')) b.addEventListener('click', () => { lang = b.dataset.lang; store.set('lang', lang); applyLang(); });
+
+// ---------- player rendering ----------
+const COLORS = ['#1DB954', '#4285F4', '#E07B00', '#5865F2', '#D35DB8', '#3BB273', '#E5402F', '#8A5CFF'];
+function appColor(name) { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; }
+function fmt(s) { s = Math.max(0, Math.floor(s)); const m = Math.floor(s / 60), x = s % 60; return m + ':' + String(x).padStart(2, '0'); }
+
+function renderMeta() {
+  const m = S.meta || {};
+  const src = $('src'); src.textContent = '';
+  if (m.app) { const b = document.createElement('span'); b.className = 'badge'; b.style.background = appColor(m.app); b.textContent = m.app.trim()[0]?.toUpperCase() || '?'; src.append(b); }
+  src.append(document.createTextNode(t('from', m.host, m.app)));
+  $('title').textContent = m.title || t('nothing');
+  $('artist').textContent = m.title ? (m.artist || '') : (m.show === false ? t('nothingSub') : '');
+  document.title = m.title ? `${m.title}${m.artist ? ' – ' + m.artist : ''} · On Air` : 'On Air';
+  if (m.coverV && m.show && m.coverV !== S.coverV) {
+    S.coverV = m.coverV;
+    const img = new Image(); img.crossOrigin = 'anonymous'; img.alt = '';
+    img.onload = () => { const c = $('cover'); c.textContent = ''; c.append(img); tint(img); };
+    img.onerror = () => resetCover();
+    img.src = api('/api/cover', '&v=' + m.coverV);
+  } else if (!m.coverV || !m.show) { if (S.coverV !== 0) resetCover(); }
+  tick();
+}
+const coverDefault = $('cover').innerHTML;
+function resetCover() { S.coverV = 0; $('cover').innerHTML = coverDefault; const r = document.documentElement.style; r.removeProperty('--c1'); r.removeProperty('--c2'); r.removeProperty('--c3'); }
+function tint(img) {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 24, 24);
+    const d = x.getImageData(0, 0, 24, 24).data; const pick = (x0, y0) => { let r = 0, g = 0, b = 0, n = 0; for (let y = y0; y < y0 + 12; y++) for (let xx = x0; xx < x0 + 12; xx++) { const i = (y * 24 + xx) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } return [r / n, g / n, b / n].map((v) => Math.round(Math.min(255, v * 1.15))).join(','); };
+    const r = document.documentElement.style; r.setProperty('--c1', pick(0, 0)); r.setProperty('--c2', pick(12, 12)); r.setProperty('--c3', pick(12, 0));
+  } catch { /* tainted canvas: keep default colors */ }
+}
+function tick() {
+  const m = S.meta || {};
+  const has = m.show && m.duration > 0 && m.position != null;
+  $('prog').hidden = !has;
+  if (!has) return;
+  const now = Date.now() + S.clockSkew;
+  const pos = Math.min(m.duration, m.position + (m.playing ? (now - m.posAt) / 1000 : 0));
+  $('barFill').style.width = (pos / m.duration * 100).toFixed(2) + '%';
+  $('tPos').textContent = fmt(pos); $('tDur').textContent = fmt(m.duration);
+}
+setInterval(tick, 500);
+
+function renderState() {
+  $('icPause').hidden = S.paused; $('icPlay').hidden = !S.paused;
+  $('playBtn').setAttribute('aria-label', S.paused ? t('play') : t('pause'));
+  $('stTitle').textContent = S.paused ? t('paused') : t('listening');
+  $('stSub').textContent = S.paused ? t('pausedSub') : t('listeningSub');
+  $('nListen').textContent = t('n', S.n);
+  const muted = Number($('vol').value) === 0;
+  $('icVol').hidden = muted; $('icMute').hidden = !muted;
+  $('muteBtn').setAttribute('aria-label', muted ? t('unmute') : t('mute'));
+}
+
+// ---------- audio controls ----------
+const volEl = $('vol');
+volEl.value = store.get('vol', '80');
+const applyVol = () => { S.audio.volume = Math.pow(Number(volEl.value) / 100, 2); renderState(); };
+volEl.addEventListener('input', () => { store.set('vol', volEl.value); if (Number(volEl.value) > 0) store.set('volPrev', volEl.value); applyVol(); });
+$('muteBtn').addEventListener('click', () => { volEl.value = Number(volEl.value) === 0 ? store.get('volPrev', '80') : 0; store.set('vol', volEl.value); applyVol(); });
+$('playBtn').addEventListener('click', () => {
+  S.paused = !S.paused;
+  S.audio.muted = S.paused;
+  if (!S.paused) S.audio.play().catch(() => {});
+  renderState();
+});
+applyVol();
+
+// ---------- connection ----------
+function closePc() {
+  if (S.pc) { try { S.pc.close(); } catch {} }
+  S.pc = null; S.dc = null; S.id = null;
+}
+function scheduleRetry(ms) { clearTimeout(S.retry); S.retry = setTimeout(connect, ms ?? S.backoff); S.backoff = Math.min(S.backoff * 1.6, 30000); }
+
+async function connect() {
+  clearTimeout(S.retry);
+  closePc();
+  if (S.view !== 'player') message('conn');
+  let r;
+  try {
+    r = await fetch(api('/api/listen'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: store.get('name', '') }) });
+  } catch { message('err'); return scheduleRetry(); }
+  if (r.status === 403) { message('key'); return; }
+  if (r.status === 429) { message('full'); return scheduleRetry(60000); }
+  if (!r.ok) { message('err'); return scheduleRetry(); }
+  const { id, sdp } = await r.json();
+  const pc = new RTCPeerConnection();
+  S.pc = pc; S.id = id;
+  pc.ontrack = (e) => { S.audio.srcObject = e.streams[0] || new MediaStream([e.track]); S.audio.muted = S.paused; S.audio.play().catch(() => { S.paused = true; S.audio.muted = true; renderState(); }); };
+  pc.ondatachannel = (e) => { S.dc = e.channel; e.channel.onmessage = (ev) => { try { onMsg(JSON.parse(ev.data)); } catch {} }; };
+  pc.onconnectionstatechange = () => {
+    if (pc !== S.pc) return;
+    if (pc.connectionState === 'connected') { S.backoff = 2000; }
+    if (pc.connectionState === 'failed') { message('err'); scheduleRetry(); }
+    if (pc.connectionState === 'disconnected') { setTimeout(() => { if (pc === S.pc && pc.connectionState !== 'connected') { message('err'); scheduleRetry(1000); } }, 5000); }
+  };
+  try {
+    await pc.setRemoteDescription({ type: 'offer', sdp });
+    await pc.setLocalDescription(await pc.createAnswer());
+    await new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && res()); setTimeout(res, 2500); });
+    const a = await fetch(api('/api/answer', '&id=' + encodeURIComponent(id)), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sdp: pc.localDescription.sdp }) });
+    if (!a.ok) throw new Error('answer ' + a.status);
+  } catch { if (pc === S.pc) { message('err'); scheduleRetry(); } return; }
+  // no data channel within 10 s => something is blocking UDP
+  setTimeout(() => { if (pc === S.pc && (!S.dc || S.dc.readyState !== 'open')) { message('err'); scheduleRetry(); } }, 10000);
+}
+
+function onMsg(m) {
+  if (m.serverTime) S.clockSkew = m.serverTime - Date.now();
+  if (m.type === 'hello') { S.live = m.live; S.meta = m.meta || {}; S.n = m.n || 0; update(); }
+  else if (m.type === 'meta') { S.meta = m.meta || {}; renderMeta(); if (S.view === 'msg' && S.msg === 'off') message('off'); }
+  else if (m.type === 'live') { S.live = m.on; update(); }
+  else if (m.type === 'listeners') { S.n = m.n; renderState(); }
+  else if (m.type === 'bye') { closePc(); if (m.reason === 'key rotated') message('key'); else { message('conn'); scheduleRetry(1500); } }
+}
+function update() {
+  if (S.live) { show('player'); renderMeta(); renderState(); } else message('off');
+  setBody();
+}
+$('msgBtn').addEventListener('click', () => { S.backoff = 2000; connect(); });
+
+addEventListener('pagehide', () => { if (S.id) navigator.sendBeacon?.(api('/api/leave', '&id=' + encodeURIComponent(S.id))); });
+
+// latency estimate: network one-way + jitter buffer
+setInterval(async () => {
+  if (!S.pc || S.view !== 'player') return;
+  try {
+    let rtt = null, jb = null;
+    (await S.pc.getStats()).forEach((s) => {
+      if (s.type === 'candidate-pair' && s.nominated && s.currentRoundTripTime != null) rtt = s.currentRoundTripTime;
+      if (s.type === 'inbound-rtp' && s.kind === 'audio' && s.jitterBufferEmittedCount) jb = s.jitterBufferDelay / s.jitterBufferEmittedCount;
+    });
+    if (rtt != null && jb != null) {
+      const v = Math.max(0.1, rtt / 2 + jb + 0.06);
+      $('lat').textContent = t('lat', v.toLocaleString(lang === 'en' ? 'en' : lang, { maximumFractionDigits: 1, minimumFractionDigits: 1 }));
+      $('latWrap').hidden = false;
+    }
+  } catch {}
+}, 3000);
+
+// ---------- overlay scrollbar (system one is hidden) ----------
+const sb = $('sb'); let sbT;
+function sbUpdate() {
+  const h = document.documentElement.scrollHeight, v = innerHeight;
+  if (h <= v + 1) { sb.classList.remove('on'); return; }
+  const th = Math.max(30, v * v / h);
+  sb.style.height = th + 'px';
+  sb.style.transform = `translateY(${(scrollY / (h - v)) * (v - th)}px)`;
+}
+addEventListener('scroll', () => { sbUpdate(); sb.classList.add('on'); clearTimeout(sbT); sbT = setTimeout(() => sb.classList.remove('on'), 900); }, { passive: true });
+addEventListener('resize', sbUpdate);
+
+// ---------- start ----------
+applyLang();
+if (!API || !key) { message('link'); setBody(); return; }
+$('name').value = store.get('name', '');
+$('joinForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const n = $('name').value.trim().slice(0, 24);
+  if (!n) return;
+  store.set('name', n);
+  S.audio.play().catch(() => {}); // unlock autoplay inside the user gesture
+  connect();
+});
+show('join'); setBody();
+$('name').focus({ preventScroll: true });
+})();
+</script>
+</body>
+</html>

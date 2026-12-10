@@ -1,0 +1,150 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>On Air</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<div id="root" class="flyout">
+
+  <!-- ======================= main ======================= -->
+  <section id="v-main">
+    <div class="body">
+      <div class="row header">
+        <div class="brand">
+          <span class="logo" data-ico="liveFilled"></span>
+          <span class="title">On Air</span>
+        </div>
+        <div id="pill" class="pill"><i></i><span id="pillText"></span></div>
+      </div>
+
+      <div id="banner" class="banner hidden">
+        <span class="ico" data-ico="warning"></span>
+        <span id="bannerText"></span>
+        <button type="button" id="bannerBtn" class="link-btn hidden"></button>
+      </div>
+
+      <!-- off air: list of apps -->
+      <div id="pick" class="group">
+        <div class="label" data-t="whatToStream"></div>
+        <div id="appList" class="app-list" role="radiogroup"></div>
+        <div id="noApps" class="hint hidden" data-t="noApps"></div>
+      </div>
+
+      <!-- on air: source + now playing -->
+      <div id="liveBox" class="group hidden">
+        <label class="label" for="appSelect" data-t="source"></label>
+        <div class="select-wrap">
+          <span id="selBadge" class="badge sm"></span>
+          <select id="appSelect"></select>
+        </div>
+        <div class="np">
+          <div id="npCover" class="np-cover" data-ico="music"></div>
+          <div class="np-text">
+            <span id="npTitle" class="np-title"></span>
+            <span id="npArtist" class="np-artist"></span>
+            <div id="meter" class="meter" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row option">
+        <div class="col">
+          <span data-t="showTrack"></span>
+          <span class="sub" data-t="showTrackSub"></span>
+        </div>
+        <input type="checkbox" class="toggle" id="showTrack">
+      </div>
+
+      <div class="group">
+        <div class="label" data-t="link"></div>
+        <div class="row link-row">
+          <div class="field" id="linkField">
+            <span class="ico" data-ico="link"></span>
+            <span id="linkText" class="ellipsis"></span>
+          </div>
+          <button type="button" class="icon-btn" id="copyBtn"><span data-ico="copy" id="copyIco"></span></button>
+          <button type="button" class="icon-btn" id="rotateBtn"><span data-ico="rotate"></span></button>
+        </div>
+        <div id="rotateConfirm" class="confirm hidden">
+          <span data-t="rotateText"></span>
+          <div class="row end">
+            <button type="button" class="btn" id="rotateNo" data-t="cancel"></button>
+            <button type="button" class="btn accent" id="rotateYes" data-t="rotateYes"></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="listenersBox" class="group hidden">
+        <div class="row">
+          <span class="label" data-t="listeners"></span>
+          <span id="lCount" class="sub"></span>
+        </div>
+        <div id="chips" class="chips"></div>
+        <div id="noListeners" class="hint hidden" data-t="noListeners"></div>
+        <span id="quality" class="sub"></span>
+      </div>
+
+      <button type="button" class="big-btn" id="goBtn"><span id="goIco"></span><span id="goText"></span></button>
+    </div>
+
+    <div class="footer row">
+      <div class="status"><i id="srvDot"></i><span id="srvText"></span></div>
+      <button type="button" class="icon-btn ghost" id="gearBtn"><span data-ico="gear"></span></button>
+    </div>
+  </section>
+
+  <!-- ======================= settings ======================= -->
+  <section id="v-settings" class="hidden">
+    <div class="body">
+      <div class="row header start">
+        <button type="button" class="icon-btn ghost" id="backBtn"><span data-ico="back"></span></button>
+        <span class="title" data-t="settings"></span>
+      </div>
+      <form id="settingsForm" class="form">
+        <label class="field-col">
+          <span class="label" data-t="server"></span>
+          <input class="text" id="sServer" placeholder="https://on-air.name.workers.dev" spellcheck="false" autocomplete="off">
+        </label>
+        <label class="field-col">
+          <span class="label" data-t="token"></span>
+          <input class="text" id="sToken" type="password" spellcheck="false" autocomplete="off">
+          <span class="sub" id="tokenHint"></span>
+        </label>
+        <label class="field-col">
+          <span class="label" data-t="hostName"></span>
+          <input class="text" id="sHost" maxlength="40" spellcheck="false" autocomplete="off">
+          <span class="sub" data-t="hostNameSub"></span>
+        </label>
+        <label class="field-col">
+          <span class="label" data-t="language"></span>
+          <select id="sLang">
+            <option value="auto" data-t="langAuto"></option>
+            <option value="uk">Українська</option>
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <div class="row option">
+          <span data-t="autostart"></span>
+          <input type="checkbox" class="toggle" id="sAutostart">
+        </div>
+        <div id="saveError" class="error hidden"></div>
+        <div class="row end">
+          <button type="submit" class="btn accent" id="saveBtn" data-t="save"></button>
+        </div>
+      </form>
+    </div>
+    <div class="footer row">
+      <span class="sub" id="version"></span>
+      <button type="button" class="link-btn" id="quitBtn" data-t="quit"></button>
+    </div>
+  </section>
+</div>
+<script src="icons.js"></script>
+<script src="i18n.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>
