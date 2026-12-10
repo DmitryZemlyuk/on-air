@@ -89,6 +89,7 @@
     if (s.server.status === "unset") { banner = T.bannerSetup; bannerBtn = T.openSettings; }
     else if (!live && s.stopReason === "closed") banner = T.bannerClosed;
     else if (!live && s.stopReason === "capture") banner = T.bannerCapture;
+    else if (live && (s.apps.find((a) => a.key === s.selected) || {}).muted) banner = T.bannerMuted;
     else if (error) banner = T[error] || error;
     $("banner").classList.toggle("hidden", !banner);
     setText($("bannerText"), banner);

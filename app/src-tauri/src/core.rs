@@ -28,6 +28,11 @@ pub struct AppEntry {
     pub level: f32,
     /// Has an active audio session right now.
     pub active: bool,
+    /// The app's volume in the Windows volume mixer, 0..1. Application loopback
+    /// captures the sound after it, so the stream is boosted back by 1/volume.
+    pub volume: f32,
+    /// Muted in the volume mixer: listeners hear silence.
+    pub muted: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Default)]

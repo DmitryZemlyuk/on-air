@@ -306,7 +306,7 @@ fn apps_loop(core: Shared) {
             // Keep the chosen app in the list even when it is quiet or closed.
             if !st.selected.is_empty() && !list.iter().any(|a| a.key == st.selected) {
                 let key = st.selected.clone();
-                list.push(AppEntry { name: apps::friendly_name(&key), key, pid: 0, level: 0.0, active: false });
+                list.push(AppEntry { name: apps::friendly_name(&key), key, pid: 0, level: 0.0, active: false, volume: 1.0, muted: false });
             }
             if st.selected.is_empty() {
                 if let Some(first) = list.iter().find(|a| a.active) {

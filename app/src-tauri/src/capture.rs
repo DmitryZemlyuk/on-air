@@ -162,7 +162,14 @@ fn run_app(out: &mut Out, pid: u32, stop: &AtomicBool) -> Ended {
     let mut raw = vec![0u8; 48_000 * bytes_per_frame]; // 1 s, more than any packet
     let mut samples: Vec<f32> = Vec::with_capacity(48_000 * CHANNELS);
     let mut alive_check = Instant::now();
+    let mut gain_check = Instant::now() - std::time::Duration::from_secs(1);
+    let mut target_gain = 1.0f32;
+    let mut gain = 1.0f32;
     let ended = loop {
+        if gain_check.elapsed().as_millis() >= 200 {
+            gain_check = Instant::now();
+            target_gain = mixer_gain(out.core, pid);
+        }
         if stop.load(Ordering::Relaxed) {
             break Ended::Stopped;
         }
@@ -182,6 +189,13 @@ fn run_app(out: &mut Out, pid: u32, stop: &AtomicBool) -> Ended {
                     let n = frames as usize * CHANNELS;
                     samples.clear();
                     samples.extend(raw[..n * 4].chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])));
+                    // Glide to a new mixer volume instead of jumping (no clicks).
+                    gain += (target_gain - gain) * 0.3;
+                    if gain != 1.0 {
+                        for x in samples.iter_mut() {
+                            *x = (*x * gain).clamp(-1.0, 1.0);
+                        }
+                    }
                     out.feed(&samples);
                 }
                 Err(e) => {
@@ -202,6 +216,23 @@ fn run_app(out: &mut Out, pid: u32, stop: &AtomicBool) -> Ended {
     ended
 }
 
+/// Application loopback hands over the sound after the app's volume-mixer slider.
+/// Listeners should not depend on how loud the host listens, so undo it: an app at
+/// 25 % is sent 4x louder (what it plays at 100 %). Capped so a nearly silent slider
+/// doesn't turn noise into a roar.
+pub fn gain_for_volume(volume: f32) -> f32 {
+    if !(volume > 0.0) {
+        return 1.0; // muted / unknown: nothing to restore
+    }
+    (1.0 / volume).clamp(1.0, 20.0)
+}
+
+#[cfg(windows)]
+fn mixer_gain(core: &Shared, pid: u32) -> f32 {
+    let st = core.st.lock().unwrap();
+    st.apps.iter().find(|a| a.pid == pid).map(|a| gain_for_volume(a.volume)).unwrap_or(1.0)
+}
+
 #[cfg(windows)]
 fn process_alive(pid: u32) -> bool {
     let mut sys = sysinfo::System::new();
@@ -214,4 +245,19 @@ fn process_alive(pid: u32) -> bool {
 fn run_app(_out: &mut Out, pid: u32, _stop: &AtomicBool) -> Ended {
     log::error!("capturing app {pid} is only supported on Windows");
     Ended::Failed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mixer_volume_is_undone() {
+        assert_eq!(gain_for_volume(1.0), 1.0);
+        assert_eq!(gain_for_volume(0.5), 2.0);
+        assert!((gain_for_volume(0.06) - 16.666).abs() < 0.01);
+        assert_eq!(gain_for_volume(0.01), 20.0);
+        assert_eq!(gain_for_volume(0.0), 1.0);
+        assert_eq!(gain_for_volume(f32::NAN), 1.0);
+    }
 }

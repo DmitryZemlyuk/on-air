@@ -6,8 +6,17 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
 
-/// One audio session: (process id, peak 0..1, active).
-pub type Session = (u32, f32, bool);
+/// One audio session.
+#[derive(Clone, Copy, Debug)]
+pub struct Session {
+    pub pid: u32,
+    /// Peak 0..1 (after the session volume).
+    pub peak: f32,
+    pub active: bool,
+    /// Volume mixer level 0..1.
+    pub volume: f32,
+    pub muted: bool,
+}
 
 pub struct Lister {
     sys: System,
@@ -51,13 +60,15 @@ impl Lister {
 
     /// Turns raw sessions into the app list.
     pub fn build(&mut self, sessions: &[Session]) -> Vec<AppEntry> {
-        if sessions.iter().any(|(pid, ..)| *pid != 0 && self.exe_of(*pid).is_none()) {
+        if sessions.iter().any(|s| s.pid != 0 && self.exe_of(s.pid).is_none()) {
             self.refresh(true);
         } else {
             self.refresh(false);
         }
         let mut by_key: HashMap<String, AppEntry> = HashMap::new();
-        for &(pid, peak, active) in sessions {
+        let mut seen: HashMap<String, (f32, bool)> = HashMap::new(); // key -> (max volume, all muted)
+        for s in sessions {
+            let (pid, peak, active) = (s.pid, s.peak, s.active);
             if pid == 0 || pid == self.own_pid {
                 continue; // system sounds, ourselves
             }
@@ -73,11 +84,22 @@ impl Lister {
                 pid: root,
                 level: 0.0,
                 active: false,
+                volume: 1.0,
+                muted: false,
             });
+            let v = seen.entry(exe.clone()).or_insert((0.0, true));
+            v.0 = v.0.max(s.volume);
+            v.1 &= s.muted;
             if peak > e.level {
                 e.level = peak;
             }
             e.active |= active;
+        }
+        for (k, (vol, muted)) in seen {
+            if let Some(e) = by_key.get_mut(&k) {
+                e.volume = vol;
+                e.muted = muted;
+            }
         }
         let mut list: Vec<AppEntry> = by_key.into_values().collect();
         sort_apps(&mut list);
@@ -158,29 +180,48 @@ pub fn friendly_name(exe: &str) -> String {
     }
 }
 
-/// Audio sessions on every output device.
+/// Audio sessions on every output device (COM must be initialised on this thread).
 #[cfg(windows)]
 pub fn sessions() -> Vec<Session> {
-    use wasapi::{DeviceEnumerator, Direction, SessionState};
+    sessions_inner().unwrap_or_default()
+}
+
+#[cfg(windows)]
+fn sessions_inner() -> windows::core::Result<Vec<Session>> {
+    use windows::core::Interface;
+    use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
+    use windows::Win32::Media::Audio::{
+        eRender, AudioSessionStateActive, AudioSessionStateExpired, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator,
+        ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+    };
+    use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
     let mut out = Vec::new();
-    let Ok(en) = DeviceEnumerator::new() else { return out };
-    let Ok(devices) = en.get_device_collection(Direction::Render) else { return out };
-    for dev in &devices {
-        let Ok(dev) = dev else { continue };
-        let Ok(mgr) = dev.get_iaudiosessionmanager() else { continue };
-        let Ok(list) = mgr.get_audiosessionenumerator() else { continue };
-        for c in &list {
-            let Ok(c) = c else { continue };
-            let state = c.get_state().unwrap_or(SessionState::Expired);
-            if state == SessionState::Expired {
-                continue;
+    // SAFETY: plain COM calls on interfaces we own.
+    unsafe {
+        let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None::<&windows::core::IUnknown>, CLSCTX_ALL)?;
+        let devices = en.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+        for i in 0..devices.GetCount()? {
+            let Ok(dev) = devices.Item(i) else { continue };
+            let Ok(mgr) = dev.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else { continue };
+            let Ok(list) = mgr.GetSessionEnumerator() else { continue };
+            for j in 0..list.GetCount().unwrap_or(0) {
+                let Ok(ctl) = list.GetSession(j) else { continue };
+                let state = ctl.GetState().unwrap_or(AudioSessionStateExpired);
+                if state == AudioSessionStateExpired {
+                    continue;
+                }
+                let Ok(ctl2) = ctl.cast::<IAudioSessionControl2>() else { continue };
+                let Ok(pid) = ctl2.GetProcessId() else { continue };
+                let peak = ctl.cast::<IAudioMeterInformation>().and_then(|m| m.GetPeakValue()).unwrap_or(0.0);
+                let (volume, muted) = match ctl.cast::<ISimpleAudioVolume>() {
+                    Ok(v) => (v.GetMasterVolume().unwrap_or(1.0), v.GetMute().map(|b| b.as_bool()).unwrap_or(false)),
+                    Err(_) => (1.0, false),
+                };
+                out.push(Session { pid, peak, active: state == AudioSessionStateActive, volume, muted });
             }
-            let Ok(pid) = c.get_process_id() else { continue };
-            let peak = c.get_audiometerinformation().and_then(|m| m.get_peak_value()).unwrap_or(0.0);
-            out.push((pid, peak, state == SessionState::Active));
         }
     }
-    out
+    Ok(out)
 }
 
 /// Development on other systems: with ONAIR_FAKE=1 a test tone "app" is listed.
@@ -200,6 +241,8 @@ pub fn fake_entry(t: f64) -> AppEntry {
         pid: u32::MAX,
         level: (0.3 + 0.2 * (t * 3.0).sin()) as f32,
         active: true,
+        volume: 1.0,
+        muted: false,
     }
 }
 
@@ -216,7 +259,7 @@ mod tests {
 
     #[test]
     fn sorting() {
-        let e = |n: &str, level: f32, active: bool| AppEntry { key: n.into(), name: n.into(), pid: 1, level, active };
+        let e = |n: &str, level: f32, active: bool| AppEntry { key: n.into(), name: n.into(), pid: 1, level, active, volume: 1.0, muted: false };
         let mut v = vec![e("b", 0.0, false), e("a", 0.0, true), e("c", 0.5, true), e("d", 0.0, true)];
         sort_apps(&mut v);
         let names: Vec<_> = v.iter().map(|a| a.name.as_str()).collect();
@@ -227,7 +270,8 @@ mod tests {
     fn lister_skips_system_and_self() {
         let mut l = Lister::new();
         let me = std::process::id();
-        let list = l.build(&[(0, 0.5, true), (me, 0.5, true)]);
+        let s = |pid| Session { pid, peak: 0.5, active: true, volume: 1.0, muted: false };
+        let list = l.build(&[s(0), s(me)]);
         assert!(list.is_empty());
     }
 }
