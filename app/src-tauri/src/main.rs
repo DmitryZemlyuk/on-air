@@ -331,6 +331,7 @@ fn media_loop(core: Shared, force: Arc<AtomicBool>) {
     let mut cover_key = String::new(); // title|artist of the cover last sent (or given up on)
     let mut miss_key = String::new(); // track whose cover hasn't shown up yet
     let mut misses = 0u32;
+    let mut last_cover_hash = 0u64;
     let mut cover_id = 0u64;
     let mut last_sent: Option<(serde_json::Value, Instant)> = None;
     let readers = Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -345,6 +346,7 @@ fn media_loop(core: Shared, force: Arc<AtomicBool>) {
         if forced {
             cover_key.clear();
             miss_key.clear();
+            last_cover_hash = 0;
             last_sent = None;
         }
         let infos: Option<Vec<media::Info>> = if live || core.popup_visible() {
@@ -431,13 +433,19 @@ fn media_loop(core: Shared, force: Arc<AtomicBool>) {
                 _ => json!({"type":"meta","show": s.show_track, "host": s.host_name, "app": app_name}),
             };
             // Cover: once per track. Players often publish it a moment after the title,
-            // so a missing cover is retried for a few seconds; meanwhile the old one is cleared.
+            // so a missing cover is retried for a few seconds before the old one is cleared.
             match info.filter(|_| s.show_track) {
                 Some(i) => {
                     let key = format!("{}|{}", i.track.title, i.track.artist);
                     if key != cover_key {
-                        match &i.cover {
+                        // Right after a track change some players still hand out the
+                        // previous cover: the same picture as last time counts as "not yet".
+                        let cover = i.cover.as_ref().filter(|(data, _)| hash_bytes(data) != last_cover_hash || misses >= 5);
+                        match cover {
                             Some((data, mime)) => {
+                                last_cover_hash = hash_bytes(data);
+                                misses = 0;
+                                miss_key.clear();
                                 cover_id += 1;
                                 cover_key = key;
                                 let c = json!({"type":"cover","mime":mime,"data":base64::engine::general_purpose::STANDARD.encode(data)});
@@ -448,12 +456,14 @@ fn media_loop(core: Shared, force: Arc<AtomicBool>) {
                                 if miss_key != key {
                                     miss_key = key.clone();
                                     misses = 0;
-                                    *core.last_cover.lock().unwrap() = None;
-                                    core.send(json!({"type":"cover"}));
                                 }
                                 misses += 1;
                                 if misses >= 6 {
+                                    // Nothing new after a few seconds: this track has no cover.
                                     cover_key = key;
+                                    last_cover_hash = 0;
+                                    *core.last_cover.lock().unwrap() = None;
+                                    core.send(json!({"type":"cover"}));
                                 }
                             }
                         }
@@ -486,6 +496,13 @@ fn media_loop(core: Shared, force: Arc<AtomicBool>) {
             }
         }
     }
+}
+
+fn hash_bytes(b: &[u8]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    b.hash(&mut h);
+    h.finish() | 1 // never 0, which means "none sent"
 }
 
 /// Send when anything but the position changed, when the position jumped (seek), or
