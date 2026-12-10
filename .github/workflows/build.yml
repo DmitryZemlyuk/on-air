@@ -39,6 +39,9 @@ jobs:
   windows:
     needs: test
     runs-on: windows-latest
+    env:
+      # bundled libopus still declares cmake_minimum_required(< 3.5)
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
