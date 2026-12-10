@@ -329,7 +329,9 @@ fn apps_loop(core: Shared) {
 /// chosen app's track (and cover) current.
 fn media_loop(core: Shared, force: Arc<AtomicBool>) {
     media::init_thread();
-    let mut cover_key = String::new(); // title|artist of the cover last sent
+    let mut cover_key = String::new(); // title|artist of the cover last sent (or given up on)
+    let mut miss_key = String::new(); // track whose cover hasn't shown up yet
+    let mut misses = 0u32;
     let mut cover_id = 0u64;
     let mut last_sent: Option<(serde_json::Value, Instant)> = None;
     loop {
@@ -341,6 +343,7 @@ fn media_loop(core: Shared, force: Arc<AtomicBool>) {
         let forced = force.swap(false, Ordering::Relaxed);
         if forced {
             cover_key.clear();
+            miss_key.clear();
             last_sent = None;
         }
         let want_cover = |aumid: &str, t: &Track| -> bool {
@@ -387,26 +390,39 @@ fn media_loop(core: Shared, force: Arc<AtomicBool>) {
                 }),
                 _ => json!({"type":"meta","show": s.show_track, "host": s.host_name, "app": app_name}),
             };
-            // Cover: once per track. A track without one clears the previous cover.
+            // Cover: once per track. Players often publish it a moment after the title,
+            // so a missing cover is retried for a few seconds; meanwhile the old one is cleared.
             match info.filter(|_| s.show_track) {
                 Some(i) => {
                     let key = format!("{}|{}", i.track.title, i.track.artist);
                     if key != cover_key {
-                        cover_key = key;
-                        let c = match &i.cover {
+                        match &i.cover {
                             Some((data, mime)) => {
                                 cover_id += 1;
-                                Some(json!({"type":"cover","mime":mime,"data":base64::engine::general_purpose::STANDARD.encode(data)}))
+                                cover_key = key;
+                                let c = json!({"type":"cover","mime":mime,"data":base64::engine::general_purpose::STANDARD.encode(data)});
+                                *core.last_cover.lock().unwrap() = Some(c.clone());
+                                core.send(c);
                             }
-                            None => None,
-                        };
-                        *core.last_cover.lock().unwrap() = c.clone();
-                        core.send(c.unwrap_or_else(|| json!({"type":"cover"})));
+                            None => {
+                                if miss_key != key {
+                                    miss_key = key.clone();
+                                    misses = 0;
+                                    *core.last_cover.lock().unwrap() = None;
+                                    core.send(json!({"type":"cover"}));
+                                }
+                                misses += 1;
+                                if misses >= 6 {
+                                    cover_key = key;
+                                }
+                            }
+                        }
                     }
                 }
                 None => {
-                    if !cover_key.is_empty() {
+                    if !cover_key.is_empty() || !miss_key.is_empty() {
                         cover_key.clear();
+                        miss_key.clear();
                         *core.last_cover.lock().unwrap() = None;
                         core.send(json!({"type":"cover"}));
                     }
@@ -420,6 +436,7 @@ fn media_loop(core: Shared, force: Arc<AtomicBool>) {
         } else {
             last_sent = None;
             cover_key.clear();
+            miss_key.clear();
         }
         let pause = if live || core.popup_visible() { 1000 } else { 3000 };
         for _ in 0..(pause / 100) {

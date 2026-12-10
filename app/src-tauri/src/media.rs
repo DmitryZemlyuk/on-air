@@ -113,16 +113,41 @@ fn read_inner(want_cover: &dyn Fn(&str, &Track) -> bool) -> windows::core::Resul
 fn read_thumbnail(r: &windows::Storage::Streams::IRandomAccessStreamReference) -> windows::core::Result<(Vec<u8>, String)> {
     use windows::Storage::Streams::DataReader;
     let stream = r.OpenReadAsync()?.join()?;
-    let size = stream.Size()? as u32;
-    if size == 0 || size > 1_000_000 {
-        return Err(windows::Win32::Foundation::E_FAIL.into());
-    }
-    let mime = stream.ContentType().map(|h| h.to_string()).unwrap_or_else(|_| "image/png".into());
     let reader = DataReader::CreateDataReader(&stream)?;
-    reader.LoadAsync(size)?.join()?;
-    let mut buf = vec![0u8; size as usize];
-    reader.ReadBytes(&mut buf)?;
-    Ok((buf, mime))
+    // Some players report size 0 for the stream: then read in chunks until it ends.
+    let mut buf = Vec::new();
+    loop {
+        let n = reader.LoadAsync(64 * 1024)?.join()?;
+        if n == 0 {
+            break;
+        }
+        let mut chunk = vec![0u8; n as usize];
+        reader.ReadBytes(&mut chunk)?;
+        buf.extend_from_slice(&chunk);
+        if buf.len() > 1_000_000 {
+            return Err(windows::Win32::Foundation::E_FAIL.into());
+        }
+    }
+    // Players often leave the content type empty or vague: go by the bytes.
+    let Some(mime) = sniff_image(&buf) else {
+        return Err(windows::Win32::Foundation::E_FAIL.into());
+    };
+    Ok((buf, mime.to_string()))
+}
+
+/// Image type from its first bytes (the formats the server and browsers accept).
+pub fn sniff_image(b: &[u8]) -> Option<&'static str> {
+    if b.starts_with(&[0x89, b'P', b'N', b'G']) {
+        Some("image/png")
+    } else if b.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("image/jpeg")
+    } else if b.len() >= 12 && &b[0..4] == b"RIFF" && &b[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else if b.starts_with(b"BM") {
+        Some("image/bmp")
+    } else {
+        None
+    }
 }
 
 /// Now as a Windows FILETIME (100 ns since 1601), the unit of DateTime.UniversalTime.
@@ -160,6 +185,15 @@ pub fn read(_want_cover: &dyn Fn(&str, &Track) -> bool) -> Vec<Info> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sniffs_images() {
+        assert_eq!(sniff_image(&[0x89, b'P', b'N', b'G', 13, 10]), Some("image/png"));
+        assert_eq!(sniff_image(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("image/jpeg"));
+        assert_eq!(sniff_image(b"RIFF\0\0\0\0WEBPVP8 "), Some("image/webp"));
+        assert_eq!(sniff_image(b"BM\0\0"), Some("image/bmp"));
+        assert_eq!(sniff_image(b"<svg"), None);
+    }
 
     #[test]
     fn matching() {

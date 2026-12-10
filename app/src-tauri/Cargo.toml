@@ -1,6 +1,6 @@
 [package]
 name = "on-air"
-version = "1.0.2"
+version = "1.0.3"
 description = "Stream the sound of one app to friends over a link"
 edition = "2021"
 publish = false
