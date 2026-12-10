@@ -32,9 +32,14 @@ const DEFAULT_POPUP_HEIGHT: f64 = 480.0;
 struct AppState {
     core: Shared,
     capture: Mutex<Option<Capture>>,
+    /// Bumped for every capture started, so a stale "capture ended" can't stop a newer one.
+    capture_gen: AtomicU64,
     /// Media info must be (re)sent to the server on the next media poll.
     force_meta: Arc<AtomicBool>,
     last_blur_hide: AtomicU64,
+    /// When the popup was last resized by us: some window systems report a focus loss
+    /// right after a resize, which must not close the popup.
+    last_resize: AtomicU64,
     /// What the tray shows: (look, light taskbar, px), to skip redundant redraws.
     last_look: Mutex<Option<(trayicon::Look, bool, u32)>>,
     /// (lang, live) the tray menu was built for.
@@ -60,24 +65,28 @@ fn get_snapshot(state: tauri::State<AppState>) -> Snapshot {
 #[tauri::command]
 fn select_app(app: AppHandle, state: tauri::State<AppState>, key: String) -> Result<(), String> {
     let core = &state.core;
-    let live = {
+    let (live, previous) = {
         let mut st = core.st.lock().unwrap();
         if st.selected == key {
             return Ok(());
         }
-        st.selected = key.clone();
-        st.live
+        let prev = std::mem::replace(&mut st.selected, key.clone());
+        (st.live, prev)
     };
+    if live {
+        // Switch the source without leaving the air; on failure keep the old one.
+        if let Err(e) = start_live(&app) {
+            core.st.lock().unwrap().selected = previous;
+            core.mark_changed();
+            return Err(e);
+        }
+    }
     {
         let mut s = core.settings.write().unwrap();
         s.last_app = key;
         let _ = settings::save(&core.settings_path, &s);
     }
     core.mark_changed();
-    if live {
-        // Switch the source without leaving the air.
-        start_live(&app)?;
-    }
     Ok(())
 }
 
@@ -163,6 +172,7 @@ fn save_settings(app: AppHandle, state: tauri::State<AppState>, mut settings: Se
 fn set_popup_height(window: WebviewWindow, state: tauri::State<AppState>, height: f64) {
     let h = height.clamp(160.0, 900.0);
     *state.popup_height.lock().unwrap() = h;
+    state.last_resize.store(now_ms(), Ordering::Relaxed);
     let scale = window.scale_factor().unwrap_or(1.0);
     let new_w = (popup::popup_width() * scale).round() as u32;
     let new_h = (h * scale).round() as u32;
@@ -217,13 +227,18 @@ fn start_live<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
         old.stop();
     }
     let handle = app.clone();
+    let gen = state.capture_gen.fetch_add(1, Ordering::SeqCst) + 1;
     let cap = capture::start(core.clone(), pid, move |ended| {
         let reason = match ended {
             Ended::Closed => "closed",
             _ => "capture",
         };
         // Joins the capture thread, so it can't run on it.
-        std::thread::spawn(move || stop_live(&handle, reason));
+        std::thread::spawn(move || {
+            if handle.state::<AppState>().capture_gen.load(Ordering::SeqCst) == gen {
+                stop_live(&handle, reason);
+            }
+        });
     });
     *state.capture.lock().unwrap() = Some(cap);
 
@@ -609,8 +624,10 @@ fn main() {
             app.manage(AppState {
                 core: core.clone(),
                 capture: Mutex::new(None),
+                capture_gen: AtomicU64::new(0),
                 force_meta: force_meta.clone(),
                 last_blur_hide: AtomicU64::new(0),
+                last_resize: AtomicU64::new(0),
                 last_look: Mutex::new(None),
                 menu_key: Mutex::new((lang.clone(), false)),
                 anchor: Mutex::new(None),
@@ -662,7 +679,13 @@ fn main() {
                 platform::apply_popup_effects(&win, &platform::info());
                 let handle = app.handle().clone();
                 win.on_window_event(move |e| {
+                    if std::env::var("ONAIR_DEBUG").is_ok() {
+                        eprintln!("window event: {e:?}");
+                    }
                     if let WindowEvent::Focused(false) = e {
+                        if now_ms().saturating_sub(handle.state::<AppState>().last_resize.load(Ordering::Relaxed)) < 400 {
+                            return;
+                        }
                         if let Some(w) = popup_win(&handle) {
                             if w.is_visible().unwrap_or(false) {
                                 let _ = w.hide();

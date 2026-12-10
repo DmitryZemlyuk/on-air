@@ -75,6 +75,8 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Add the updater
+        run: cp tools/update.mjs dist/update.mjs
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.v.outputs.version }}
@@ -83,6 +85,7 @@ jobs:
           files: dist/*
           body: |
             Windows 10 (2004+) / 11: portable `.exe`, no installer or admin rights needed.
+            Updating: put `update.mjs` next to `OnAir.exe` and run `node update.mjs` (no SmartScreen prompt).
       - name: Keep only the three newest releases
         env:
           GH_TOKEN: ${{ github.token }}

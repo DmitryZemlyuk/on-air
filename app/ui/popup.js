@@ -8,6 +8,8 @@
   let lang = "en";
   let view = "main";
   let error = ""; // last action error (i18n key)
+  let srcOpen = false; // on air: the app list is unfolded to switch the source
+  let langValue = "auto";
   const levels = new Array(20).fill(0); // level history for the live meter
   const L = () => window.I18N[lang] || window.I18N.en;
 
@@ -93,9 +95,14 @@
     $("bannerBtn").classList.toggle("hidden", !bannerBtn);
     setText($("bannerBtn"), bannerBtn);
 
-    $("pick").classList.toggle("hidden", live);
-    $("liveBox").classList.toggle("hidden", !live);
-    if (live) renderLive(); else renderList();
+    if (!live) srcOpen = false;
+    $("srcBox").classList.toggle("hidden", !live);
+    $("npBox").classList.toggle("hidden", !live);
+    $("pick").classList.toggle("hidden", live && !srcOpen);
+    $("pickLabel").classList.toggle("hidden", live);
+    $("srcBtn").setAttribute("aria-expanded", String(srcOpen));
+    if (!live || srcOpen) renderList();
+    if (live) renderLive();
 
     // option
     $("showTrack").checked = !!s.settings.showTrack;
@@ -115,6 +122,7 @@
     if (showL) {
       setText($("lCount"), T.of(ls.length, s.server.max || 20));
       $("noListeners").classList.toggle("hidden", ls.length > 0);
+      $("chips").classList.toggle("hidden", ls.length === 0);
       const chips = $("chips");
       const sig = ls.map((l) => l.id + l.name).join("|") + lang;
       if (chips.dataset.sig !== sig) {
@@ -173,7 +181,12 @@
         const mini = document.createElement("span"); mini.className = "mini";
         for (let i = 0; i < 5; i++) mini.append(document.createElement("i"));
         b.append(radio, badge(a), col, mini);
-        b.onclick = () => { error = ""; invoke("select_app", { key: a.key }).catch((e) => { error = String(e); render(); }); };
+        b.onclick = () => {
+          error = "";
+          srcOpen = false;
+          invoke("select_app", { key: a.key }).catch((e) => { error = e === "not_running" ? "errNotRunning" : String(e); render(); });
+          render();
+        };
         list.append(b);
       }
     }
@@ -197,15 +210,11 @@
 
   function renderLive() {
     const s = snap, T = L();
-    const sel = $("appSelect");
-    const sig = s.apps.map((a) => a.key + a.name).join("|") + "#" + s.selected;
-    if (sel.dataset.sig !== sig) {
-      sel.dataset.sig = sig;
-      sel.textContent = "";
-      for (const a of s.apps) { const o = document.createElement("option"); o.value = a.key; o.textContent = a.name; sel.append(o); }
-      sel.value = s.selected;
-      const cur = s.apps.find((a) => a.key === s.selected) || { key: s.selected, name: s.selected };
+    const cur = s.apps.find((a) => a.key === s.selected) || { key: s.selected, name: s.selected };
+    if ($("srcBtn").dataset.sig !== cur.key + cur.name) {
+      $("srcBtn").dataset.sig = cur.key + cur.name;
       $("selBadge").replaceWith(Object.assign(badge(cur, "sm"), { id: "selBadge" }));
+      setText($("srcName"), cur.name);
     }
     const tr = trackOf(s.selected);
     const app = s.apps.find((a) => a.key === s.selected);
@@ -230,7 +239,7 @@
     try { await invoke("set_live", { on: !snap.live }); }
     catch (e) { error = e === "no_app" ? "errNoApp" : e === "not_running" ? "errNotRunning" : String(e); render(); }
   };
-  $("appSelect").onchange = (e) => invoke("select_app", { key: e.target.value }).catch((err) => { error = String(err); render(); });
+  $("srcBtn").onclick = () => { srcOpen = !srcOpen; render(); };
   $("showTrack").onchange = (e) => invoke("set_show_track", { on: e.target.checked });
   let copyTimer;
   $("copyBtn").onclick = async () => {
@@ -258,12 +267,17 @@
     $("sToken").placeholder = snap.hasToken ? "••••••••" : "";
     setText($("tokenHint"), snap.hasToken ? L().tokenSaved : L().tokenNone);
     $("sHost").value = s.hostName;
-    $("sLang").value = s.lang;
+    setLangSeg(s.lang);
     $("sAutostart").checked = !!s.autostart;
     $("saveError").classList.add("hidden");
     setText($("version"), L().version(snap.version));
     setText($("saveBtn"), L().save);
   }
+  function setLangSeg(v) {
+    langValue = v;
+    $("sLang").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+  }
+  $("sLang").querySelectorAll("button").forEach((b) => (b.onclick = () => setLangSeg(b.dataset.v)));
   function showView(v) {
     view = v;
     $("v-main").classList.toggle("hidden", v !== "main");
@@ -274,7 +288,7 @@
   $("settingsForm").onsubmit = async (e) => {
     e.preventDefault();
     const tok = $("sToken").value;
-    const settings = { ...snap.settings, server: $("sServer").value, hostName: $("sHost").value, lang: $("sLang").value, autostart: $("sAutostart").checked };
+    const settings = { ...snap.settings, server: $("sServer").value, hostName: $("sHost").value, lang: langValue, autostart: $("sAutostart").checked };
     try {
       const s = await invoke("save_settings", { settings, token: tok ? tok : null });
       apply(s);
@@ -288,7 +302,11 @@
   };
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { if (view === "settings") showView("main"); else invoke("hide_popup"); }
+    if (e.key === "Escape") {
+      if (view === "settings") showView("main");
+      else if (srcOpen) { srcOpen = false; render(); }
+      else invoke("hide_popup");
+    }
   });
   document.addEventListener("contextmenu", (e) => e.preventDefault());
 
@@ -300,6 +318,7 @@
     const { id, snapshot } = e.payload;
     if (view === "settings" && snapshot.settings.server) showView("main");
     $("rotateConfirm").classList.add("hidden");
+    srcOpen = false;
     apply(snapshot);
     const height = measure();
     let shown = false;

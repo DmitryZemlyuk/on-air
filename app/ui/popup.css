@@ -102,3 +102,13 @@ html:not(.backdrop) .flyout { background: var(--solid-flyout); border: 1px solid
 .field-col input.text, .field-col select { width: 100%; }
 .error { font-size: 12px; color: var(--critical); }
 html.win .select-wrap select { padding-left: 40px; }
+
+.src-btn { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border-radius: 4px; background: var(--ctrl); border: 1px solid var(--ctrl-stroke); border-bottom-color: var(--ctrl-stroke-bottom); color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.src-btn:hover { background: var(--ctrl-hover); }
+.src-btn > .ellipsis { flex: 1; }
+.src-btn .chev { width: 16px; height: 16px; color: var(--text2); transition: transform 0.15s; }
+.src-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.seg { display: flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--ctrl); border: 1px solid var(--ctrl-stroke); }
+.seg button { flex: 1 1 auto; white-space: nowrap; padding: 0 8px; height: 28px; border: 0; border-radius: 4px; background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.seg button:hover { background: var(--subtle-hover); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }

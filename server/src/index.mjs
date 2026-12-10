@@ -42,6 +42,8 @@ let broadcaster = null; // authenticated ws
 let live = false;
 let meta = { host: '', app: '', title: '', artist: '', position: null, duration: null, posAt: 0, playing: false, coverV: 0 };
 let cover = null; // { mime, data: Buffer }
+// Never reused: browsers cache /api/cover?v=N, so a new cover must get a new N.
+let coverSeq = 0;
 const audioTrack = new MediaStreamTrack({ kind: 'audio' });
 let seq = crypto.randomInt(0, 65535);
 let ts = crypto.randomInt(0, 2 ** 31);
@@ -287,7 +289,7 @@ function handleControl(m) {
         duration: show && Number.isFinite(m.duration) && m.duration > 0 ? m.duration : null,
         playing: !!m.playing,
         posAt: Date.now(),
-        coverV: meta.coverV,
+        coverV: show && cover ? meta.coverV : 0,
         show,
       };
       if (!show) cover = null;
@@ -300,7 +302,7 @@ function handleControl(m) {
       } else {
         cover = null;
       }
-      meta = { ...meta, coverV: cover ? meta.coverV + 1 : 0 };
+      meta = { ...meta, coverV: cover ? ++coverSeq : 0 };
       broadcastToListeners({ type: 'meta', meta: publicMeta(), serverTime: Date.now() });
       break;
     }

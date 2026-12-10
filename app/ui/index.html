@@ -26,27 +26,30 @@
         <button type="button" id="bannerBtn" class="link-btn hidden"></button>
       </div>
 
+      <!-- on air: current source (opens the app list below to switch) -->
+      <div id="srcBox" class="group hidden">
+        <div class="label" data-t="source"></div>
+        <button type="button" class="src-btn" id="srcBtn" aria-expanded="false">
+          <span id="selBadge" class="badge sm"></span>
+          <span id="srcName" class="ellipsis"></span>
+          <span class="chev" data-ico="chevron"></span>
+        </button>
+      </div>
+
       <!-- off air: list of apps -->
       <div id="pick" class="group">
-        <div class="label" data-t="whatToStream"></div>
+        <div class="label" id="pickLabel" data-t="whatToStream"></div>
         <div id="appList" class="app-list" role="radiogroup"></div>
         <div id="noApps" class="hint hidden" data-t="noApps"></div>
       </div>
 
-      <!-- on air: source + now playing -->
-      <div id="liveBox" class="group hidden">
-        <label class="label" for="appSelect" data-t="source"></label>
-        <div class="select-wrap">
-          <span id="selBadge" class="badge sm"></span>
-          <select id="appSelect"></select>
-        </div>
-        <div class="np">
-          <div id="npCover" class="np-cover" data-ico="music"></div>
-          <div class="np-text">
-            <span id="npTitle" class="np-title"></span>
-            <span id="npArtist" class="np-artist"></span>
-            <div id="meter" class="meter" aria-hidden="true"></div>
-          </div>
+      <!-- on air: now playing -->
+      <div id="npBox" class="np hidden">
+        <div id="npCover" class="np-cover" data-ico="music"></div>
+        <div class="np-text">
+          <span id="npTitle" class="np-title"></span>
+          <span id="npArtist" class="np-artist"></span>
+          <div id="meter" class="meter" aria-hidden="true"></div>
         </div>
       </div>
 
@@ -118,15 +121,15 @@
           <input class="text" id="sHost" maxlength="40" spellcheck="false" autocomplete="off">
           <span class="sub" data-t="hostNameSub"></span>
         </label>
-        <label class="field-col">
+        <div class="field-col">
           <span class="label" data-t="language"></span>
-          <select id="sLang">
-            <option value="auto" data-t="langAuto"></option>
-            <option value="uk">Українська</option>
-            <option value="ru">Русский</option>
-            <option value="en">English</option>
-          </select>
-        </label>
+          <div class="seg" id="sLang" role="group">
+            <button type="button" data-v="auto" data-t="langAuto"></button>
+            <button type="button" data-v="uk">UA</button>
+            <button type="button" data-v="ru">RU</button>
+            <button type="button" data-v="en">EN</button>
+          </div>
+        </div>
         <div class="row option">
           <span data-t="autostart"></span>
           <input type="checkbox" class="toggle" id="sAutostart">

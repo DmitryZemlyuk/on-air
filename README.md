@@ -19,20 +19,17 @@ The listener key can be rotated from the app at any time. Old links stop working
 
 ## Server
 
-Requires Docker on a host with a public IP.
+Requires Docker on a host with a public IP. Copy the server package (`server/`, without `node_modules` and `test`) to the host and run the installer:
 
 ```sh
-cd server
-cp .env.example .env    # set ADMIN_TOKEN (long random string) and PUBLIC_IP
-mkdir -p data && sudo chown 1000:1000 data
-docker compose up -d --build
+sudo bash install.sh
 ```
 
-Open TCP `PORT` (8880 by default) and the UDP range `ICE_PORT_MIN`–`ICE_PORT_MAX` (40000–40100 by default) in the firewall.
+It creates `.env` on the first run (random `ADMIN_TOKEN`, detected public IP) and keeps it on updates. It also opens TCP `PORT` (8880) and UDP `ICE_PORT_MIN`–`ICE_PORT_MAX` (40000–40100) in iptables, builds and starts the container, checks that it answers, and prints the token. Cloud firewalls (security lists) still need the same ports.
 
 ## App
 
-Download the latest `OnAir-*-windows-x64.exe` from Releases. It is a portable app and needs no admin rights. In Settings, enter the server address and the same `ADMIN_TOKEN`.
+Download the latest `OnAir-*-windows-x64.exe` from Releases. It is a portable app and needs no admin rights. To update later without the SmartScreen prompt, keep it as `OnAir.exe` next to `update.mjs` (also in Releases) and run `node update.mjs`. In Settings, enter the server address and the same `ADMIN_TOKEN`.
 
 ## Development
 
