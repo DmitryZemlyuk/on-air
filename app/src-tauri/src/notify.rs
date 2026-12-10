@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 
 /// How long a leave waits for the same name to come back.
 pub const LEAVE_GRACE: Duration = Duration::from_secs(8);
+/// How long a kick silences that name's next leave.
+const KICK_MEMORY: Duration = Duration::from_secs(30);
 
 #[derive(Debug)]
 pub enum Input {
@@ -33,8 +35,9 @@ pub struct Tracker {
     present: HashMap<String, usize>,
     /// Leaves waiting out the grace period.
     pending: Vec<(String, Instant)>,
-    /// Names the host kicked (their next leave is silent).
-    kicked: Vec<String>,
+    /// Names the host kicked (their next leave is silent). Expire, in case the
+    /// listener was already gone and no leave follows.
+    kicked: Vec<(String, Instant)>,
 }
 
 fn counts(names: &[String]) -> HashMap<String, usize> {
@@ -57,7 +60,7 @@ impl Tracker {
                 Vec::new()
             }
             Input::Kicked(name) => {
-                self.kicked.push(name);
+                self.kicked.push((name, now));
                 Vec::new()
             }
             Input::Listeners { names, baseline } => {
@@ -100,7 +103,7 @@ impl Tracker {
                 left.sort();
                 for (name, k) in left {
                     for _ in 0..k {
-                        if let Some(i) = self.kicked.iter().position(|p| *p == name) {
+                        if let Some(i) = self.kicked.iter().position(|(p, _)| *p == name) {
                             self.kicked.remove(i);
                         } else {
                             self.pending.push((name.clone(), now));
@@ -115,6 +118,7 @@ impl Tracker {
 
     /// Leaves whose grace period is over.
     pub fn tick(&mut self, now: Instant) -> Vec<Note> {
+        self.kicked.retain(|(_, at)| now.duration_since(*at) < KICK_MEMORY);
         let total = self.total();
         let mut notes = Vec::new();
         self.pending.retain(|(name, at)| {
@@ -223,6 +227,20 @@ mod tests {
         t.input(Input::Kicked("A".into()), t0);
         t.input(list(&["B"]), t0);
         assert!(t.tick(t0 + LEAVE_GRACE * 2).is_empty());
+    }
+
+    #[test]
+    fn stale_kick_expires() {
+        let t0 = Instant::now();
+        let mut t = Tracker::default();
+        t.input(list(&["A"]), t0);
+        // Kicked someone who had already left: nothing to silence.
+        t.input(Input::Kicked("B".into()), t0);
+        t.tick(t0 + KICK_MEMORY);
+        let t1 = t0 + KICK_MEMORY + Duration::from_secs(1);
+        t.input(list(&["A", "B"]), t1);
+        t.input(list(&["A"]), t1);
+        assert_eq!(t.tick(t1 + LEAVE_GRACE), vec![Note::Left { name: "B".into(), total: 1 }]);
     }
 
     #[test]
