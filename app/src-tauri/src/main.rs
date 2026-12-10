@@ -328,12 +328,13 @@ fn apps_loop(core: Shared) {
 /// Reads "now playing" for the listed apps; while live, keeps the server's copy of the
 /// chosen app's track (and cover) current.
 fn media_loop(core: Shared, force: Arc<AtomicBool>) {
-    media::init_thread();
     let mut cover_key = String::new(); // title|artist of the cover last sent (or given up on)
     let mut miss_key = String::new(); // track whose cover hasn't shown up yet
     let mut misses = 0u32;
     let mut cover_id = 0u64;
     let mut last_sent: Option<(serde_json::Value, Instant)> = None;
+    let readers = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let mut covers_paused_until = Instant::now();
     loop {
         let (live, selected, keys) = {
             let st = core.st.lock().unwrap();
@@ -346,10 +347,49 @@ fn media_loop(core: Shared, force: Arc<AtomicBool>) {
             miss_key.clear();
             last_sent = None;
         }
-        let want_cover = |aumid: &str, t: &Track| -> bool {
-            live && s.show_track && media::aumid_matches(aumid, &selected) && format!("{}|{}", t.title, t.artist) != cover_key
+        let infos: Option<Vec<media::Info>> = if live || core.popup_visible() {
+            let want = {
+                let (selected, cover_key) = (selected.clone(), cover_key.clone());
+                let covers = live && s.show_track && Instant::now() >= covers_paused_until;
+                move |aumid: &str, t: &Track| -> bool {
+                    covers && media::aumid_matches(aumid, &selected) && format!("{}|{}", t.title, t.artist) != cover_key
+                }
+            };
+            // Windows media calls block until the player answers, and a misbehaving
+            // player may never answer: read on a helper thread and give up after 4 s,
+            // so metadata keeps flowing for the rest. At most a few stuck helpers.
+            if readers.load(Ordering::SeqCst) >= 3 {
+                None
+            } else {
+                let (tx, rx) = std::sync::mpsc::channel();
+                let n = readers.clone();
+                n.fetch_add(1, Ordering::SeqCst);
+                let spawned = std::thread::Builder::new().name("media-read".into()).spawn(move || {
+                    media::init_thread();
+                    let r = media::read(&want);
+                    n.fetch_sub(1, Ordering::SeqCst);
+                    let _ = tx.send(r);
+                });
+                if spawned.is_err() {
+                    readers.fetch_sub(1, Ordering::SeqCst);
+                }
+                match rx.recv_timeout(Duration::from_secs(4)) {
+                    Ok(r) => Some(r),
+                    Err(_) => {
+                        log::warn!("media info: no answer in 4 s; covers paused for 30 s");
+                        covers_paused_until = Instant::now() + Duration::from_secs(30);
+                        None
+                    }
+                }
+            }
+        } else {
+            Some(Vec::new())
         };
-        let infos = if live || core.popup_visible() { media::read(&want_cover) } else { Vec::new() };
+        // No answer this time: keep what listeners and the popup already show.
+        let Some(infos) = infos else {
+            std::thread::sleep(Duration::from_millis(500));
+            continue;
+        };
 
         // Per-app tracks for the popup.
         let mut tracks: Vec<(String, Track)> = Vec::new();
