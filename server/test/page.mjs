@@ -93,6 +93,15 @@ ws.send(JSON.stringify({ type: 'live', on: true }));
 await sleep(600);
 ok(await page.isVisible('#v-player'), 'player again on start');
 
+const mobileId = status.listeners.find((l) => l.name === 'Оля')?.id;
+ws.send(JSON.stringify({ type: 'kick', id: mobileId }));
+await sleep(3500);
+ok((await m.textContent('#msgTitle')).includes('Вас отключили'), 'kicked listener sees the kicked screen');
+ok(!status.listeners.some((l) => l.name === 'Оля'), 'kicked listener does not reconnect by itself');
+await m.click('#msgBtn');
+await sleep(3000);
+ok(await m.isVisible('#v-player') && status.listeners.some((l) => l.name === 'Оля'), 'kicked listener can reconnect on purpose');
+
 ws.send(JSON.stringify({ type: 'rotateKey' }));
 await sleep(1200);
 ok((await page.textContent('#msgTitle')).includes('больше не работает'), 'key rotated screen');

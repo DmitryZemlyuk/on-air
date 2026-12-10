@@ -183,6 +183,7 @@ const T = {
     fullTitle: 'Усі місця зайняті', fullText: 'Зараз слухає максимальна кількість людей. Спробуємо підключитися знову за хвилину.',
     connTitle: 'Підключаємося…', connText: 'Секунду, з’єднуємося з ефіром.',
     errTitle: 'Немає з’єднання', errText: 'Не вдалося підключитися до сервера. Пробуємо знову.', retry: 'Спробувати зараз',
+    kickedTitle: 'Вас відключено', kickedText: 'Ведучий відключив вас від ефіру.', rejoin: 'Підключитися знову',
     badLink: 'Посилання неповне', badLinkText: 'Відкрийте посилання повністю, як його надіслали.',
     private: 'Посилання особисте – не передавайте його іншим', cover: 'Обкладинка' },
   ru: { live: 'В эфире', joinTitle: 'Слушать эфир', joinText: 'Как вас зовут? Имя увидит только тот, кто ведёт эфир.', nameLabel: 'Ваше имя', listen: 'Слушать',
@@ -195,6 +196,7 @@ const T = {
     fullTitle: 'Все места заняты', fullText: 'Сейчас слушает максимум людей. Попробуем подключиться снова через минуту.',
     connTitle: 'Подключаемся…', connText: 'Секунду, соединяемся с эфиром.',
     errTitle: 'Нет соединения', errText: 'Не удалось подключиться к серверу. Пробуем снова.', retry: 'Попробовать сейчас',
+    kickedTitle: 'Вас отключили', kickedText: 'Ведущий отключил вас от эфира.', rejoin: 'Подключиться снова',
     badLink: 'Ссылка неполная', badLinkText: 'Откройте ссылку целиком, как её прислали.',
     private: 'Ссылка личная – не передавайте её другим', cover: 'Обложка' },
   en: { live: 'On air', joinTitle: 'Listen live', joinText: 'What’s your name? Only the host will see it.', nameLabel: 'Your name', listen: 'Listen',
@@ -207,6 +209,7 @@ const T = {
     fullTitle: 'All spots are taken', fullText: 'The listener limit is reached. We’ll try again in a minute.',
     connTitle: 'Connecting…', connText: 'Just a second.',
     errTitle: 'No connection', errText: 'Couldn’t reach the server. Retrying.', retry: 'Retry now',
+    kickedTitle: 'You were disconnected', kickedText: 'The host disconnected you from the stream.', rejoin: 'Reconnect',
     badLink: 'Incomplete link', badLinkText: 'Open the full link exactly as it was sent.',
     private: 'This link is personal – please don’t share it', cover: 'Cover' }
 };
@@ -235,7 +238,8 @@ function show(view) {
 function message(kind) {
   S.msg = kind;
   const m = { off: ['ic-off', 'offTitle', 'offText', 'wait'], key: ['ic-key', 'keyTitle', 'keyText'], full: ['ic-full', 'fullTitle', 'fullText'],
-    conn: ['ic-wait', 'connTitle', 'connText'], err: ['ic-wait', 'errTitle', 'errText', null, 'retry'], link: ['ic-key', 'badLink', 'badLinkText'] }[kind];
+    conn: ['ic-wait', 'connTitle', 'connText'], err: ['ic-wait', 'errTitle', 'errText', null, 'retry'], link: ['ic-key', 'badLink', 'badLinkText'],
+    kicked: ['ic-off', 'kickedTitle', 'kickedText', null, 'rejoin'] }[kind];
   $('msgIcon').innerHTML = document.getElementById(m[0]).innerHTML;
   $('msgTitle').textContent = t(m[1]);
   $('msgText').textContent = t(m[2], S.meta.host);
@@ -382,7 +386,12 @@ function onMsg(m) {
   else if (m.type === 'meta') { S.meta = m.meta || {}; renderMeta(); if (S.view === 'msg' && S.msg === 'off') message('off'); }
   else if (m.type === 'live') { S.live = m.on; update(); }
   else if (m.type === 'listeners') { S.n = m.n; renderState(); }
-  else if (m.type === 'bye') { closePc(); if (m.reason === 'key rotated') message('key'); else { message('conn'); scheduleRetry(1500); } }
+  else if (m.type === 'bye') {
+    closePc(); clearTimeout(S.retry);
+    if (m.reason === 'key rotated') message('key');
+    else if (m.reason === 'kicked') message('kicked'); // stay out until they choose to come back
+    else { message('conn'); scheduleRetry(1500); }
+  }
 }
 function update() {
   if (S.live) { show('player'); renderMeta(); renderState(); } else message('off');
