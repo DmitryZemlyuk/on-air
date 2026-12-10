@@ -26,7 +26,7 @@
       errNoApp: "Спершу оберіть програму.", errNotRunning: "Ця програма не запущена.",
       settings: "Налаштування", server: "Адреса сервера", token: "Токен сервера", tokenSaved: "Збережено. Залиште поле порожнім, щоб не змінювати.", tokenNone: "Той самий ADMIN_TOKEN, що на сервері.",
       hostName: "Ім’я для слухачів", hostNameSub: "«Tommy Sparrow транслює з Spotify»",
-      language: "Мова", langAuto: "Як у системі", autostart: "Запускати разом з Windows",
+      language: "Мова", langAuto: "Як у системі", autostart: "Запускати разом з Windows", notifyListeners: "Сповіщення про слухачів", notifyListenersSub: "Коли хтось підключається чи йде",
       save: "Зберегти", saved: "Збережено", quit: "Вийти з On Air", version: (v) => `On Air ${v}`,
     },
     ru: {
@@ -50,7 +50,7 @@
       errNoApp: "Сначала выберите приложение.", errNotRunning: "Это приложение не запущено.",
       settings: "Настройки", server: "Адрес сервера", token: "Токен сервера", tokenSaved: "Сохранён. Оставьте поле пустым, чтобы не менять.", tokenNone: "Тот же ADMIN_TOKEN, что на сервере.",
       hostName: "Имя для слушателей", hostNameSub: "«Tommy Sparrow транслирует из Spotify»",
-      language: "Язык", langAuto: "Как в системе", autostart: "Запускать вместе с Windows",
+      language: "Язык", langAuto: "Как в системе", autostart: "Запускать вместе с Windows", notifyListeners: "Уведомления о слушателях", notifyListenersSub: "Когда кто-то подключается или уходит",
       save: "Сохранить", saved: "Сохранено", quit: "Выйти из On Air", version: (v) => `On Air ${v}`,
     },
     en: {
@@ -74,7 +74,7 @@
       errNoApp: "Pick an app first.", errNotRunning: "That app isn’t running.",
       settings: "Settings", server: "Server address", token: "Server token", tokenSaved: "Saved. Leave empty to keep it.", tokenNone: "The same ADMIN_TOKEN as on the server.",
       hostName: "Name shown to listeners", hostNameSub: "“Tommy Sparrow is streaming from Spotify”",
-      language: "Language", langAuto: "System default", autostart: "Start with Windows",
+      language: "Language", langAuto: "System default", autostart: "Start with Windows", notifyListeners: "Listener notifications", notifyListenersSub: "When someone joins or leaves",
       save: "Save", saved: "Saved", quit: "Quit On Air", version: (v) => `On Air ${v}`,
     },
   };

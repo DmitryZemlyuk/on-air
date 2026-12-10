@@ -19,6 +19,8 @@ pub struct Settings {
     /// "auto" | "uk" | "ru" | "en"
     pub lang: String,
     pub autostart: bool,
+    /// Windows notification when someone starts or stops listening.
+    pub notify_listeners: bool,
     /// Executable name (lowercase) of the last app streamed, preselected next time.
     pub last_app: String,
 }
@@ -31,6 +33,7 @@ impl Default for Settings {
             show_track: true,
             lang: "auto".into(),
             autostart: false,
+            notify_listeners: true,
             last_app: String::new(),
         }
     }

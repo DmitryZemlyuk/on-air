@@ -126,6 +126,9 @@ pub struct Core {
     pub last_meta: Mutex<Option<serde_json::Value>>,
     pub last_cover: Mutex<Option<serde_json::Value>>,
     pub version: String,
+    /// Listener changes for the notification thread.
+    pub notify_tx: std::sync::mpsc::Sender<crate::notify::Input>,
+    pub notify_rx: Mutex<Option<std::sync::mpsc::Receiver<crate::notify::Input>>>,
 }
 
 pub type Shared = Arc<Core>;
@@ -135,6 +138,7 @@ impl Core {
         let (ctrl_tx, ctrl_rx) = mpsc::unbounded_channel();
         let (audio_tx, audio_rx) = mpsc::channel(64);
         let selected = settings.last_app.clone();
+        let (notify_tx, notify_rx) = std::sync::mpsc::channel();
         Arc::new(Core {
             settings: RwLock::new(settings),
             settings_path,
@@ -150,6 +154,8 @@ impl Core {
             last_meta: Mutex::new(None),
             last_cover: Mutex::new(None),
             version,
+            notify_tx,
+            notify_rx: Mutex::new(Some(notify_rx)),
         })
     }
 

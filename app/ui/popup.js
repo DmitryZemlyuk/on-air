@@ -270,6 +270,7 @@
     $("sHost").value = s.hostName;
     setLangSeg(s.lang);
     $("sAutostart").checked = !!s.autostart;
+    $("sNotify").checked = s.notifyListeners !== false;
     $("saveError").classList.add("hidden");
     setText($("version"), L().version(snap.version));
     setText($("saveBtn"), L().save);
@@ -289,7 +290,7 @@
   $("settingsForm").onsubmit = async (e) => {
     e.preventDefault();
     const tok = $("sToken").value;
-    const settings = { ...snap.settings, server: $("sServer").value, hostName: $("sHost").value, lang: langValue, autostart: $("sAutostart").checked };
+    const settings = { ...snap.settings, server: $("sServer").value, hostName: $("sHost").value, lang: langValue, autostart: $("sAutostart").checked, notifyListeners: $("sNotify").checked };
     try {
       const s = await invoke("save_settings", { settings, token: tok ? tok : null });
       apply(s);

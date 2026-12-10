@@ -1,6 +1,6 @@
 [package]
 name = "on-air"
-version = "1.0.5"
+version = "1.1.0"
 description = "Stream the sound of one app to friends over a link"
 edition = "2021"
 publish = false
@@ -52,6 +52,7 @@ windows = { version = "0.62", features = [
   "Win32_System_WinRT",
 ] }
 windows-future = "0.3"
+tauri-winrt-notification = "0.8"
 
 [profile.release]
 opt-level = "s"

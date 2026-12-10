@@ -136,6 +136,7 @@ fn read_thumbnail(r: &windows::Storage::Streams::IRandomAccessStreamReference) -
 }
 
 /// Image type from its first bytes (the formats the server and browsers accept).
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn sniff_image(b: &[u8]) -> Option<&'static str> {
     if b.starts_with(&[0x89, b'P', b'N', b'G']) {
         Some("image/png")

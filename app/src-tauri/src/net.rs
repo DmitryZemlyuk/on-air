@@ -56,6 +56,8 @@ pub async fn run(core: Shared) {
         };
         set_status(&core, "connecting", "");
         let end = session(&core, &url, &token, &mut ctrl_rx, &mut audio_rx).await;
+        // Who is listening is unknown until the next status (a baseline, not news).
+        let _ = core.notify_tx.send(crate::notify::Input::Reset);
         match end {
             End::Restart => {
                 backoff = 1;
@@ -173,6 +175,7 @@ async fn session(
     let mut ping = interval(Duration::from_secs(10));
     ping.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut last_pong = now_ms();
+    let mut first_status = true;
     loop {
         tokio::select! {
             _ = core.net_restart.notified() => {
@@ -204,7 +207,10 @@ async fn session(
                 Some(Ok(Message::Text(t))) => {
                     let v: Value = serde_json::from_str(&t).unwrap_or(Value::Null);
                     match v["type"].as_str() {
-                        Some("status") => apply_status(core, &v),
+                        Some("status") => {
+                            apply_status(core, &v, first_status);
+                            first_status = false;
+                        }
                         Some("pong") => {
                             last_pong = now_ms();
                             if let Some(t) = v["t"].as_u64() {
@@ -235,7 +241,7 @@ async fn session(
     }
 }
 
-pub fn apply_status(core: &Shared, v: &Value) {
+pub fn apply_status(core: &Shared, v: &Value, baseline: bool) {
     let listeners: Vec<Listener> = v["listeners"]
         .as_array()
         .map(|a| {
@@ -251,8 +257,10 @@ pub fn apply_status(core: &Shared, v: &Value) {
     let mut st = core.st.lock().unwrap();
     st.server.key = v["key"].as_str().unwrap_or("").to_string();
     st.server.max = v["max"].as_u64().unwrap_or(20) as usize;
+    let names = listeners.iter().map(|l| l.name.clone()).collect();
     st.server.listeners = listeners;
     drop(st);
+    let _ = core.notify_tx.send(crate::notify::Input::Listeners { names, baseline });
     core.mark_changed();
 }
 

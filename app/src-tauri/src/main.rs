@@ -7,6 +7,7 @@ mod encoder;
 mod i18n;
 mod media;
 mod net;
+mod notify;
 mod platform;
 mod popup;
 mod settings;
@@ -122,11 +123,17 @@ fn copy_link(app: AppHandle, state: tauri::State<AppState>) -> bool {
 
 #[tauri::command]
 fn rotate_key(state: tauri::State<AppState>) {
+    // Everyone gets disconnected on purpose: no "stopped listening" for each of them.
+    let _ = state.core.notify_tx.send(notify::Input::Reset);
     state.core.send(json!({"type":"rotateKey"}));
 }
 
 #[tauri::command]
 fn kick(state: tauri::State<AppState>, id: String) {
+    let name = state.core.st.lock().unwrap().server.listeners.iter().find(|l| l.id == id).map(|l| l.name.clone());
+    if let Some(n) = name {
+        let _ = state.core.notify_tx.send(notify::Input::Kicked(n));
+    }
     state.core.send(json!({"type":"kick","id":id}));
 }
 
@@ -530,6 +537,35 @@ fn meta_needs_send(last: Option<&(serde_json::Value, Instant)>, msg: &serde_json
     false
 }
 
+/// Shows a notification when someone starts or stops listening (if enabled).
+fn notify_loop(app: AppHandle, app_id: String) {
+    media::init_thread();
+    let core = app.state::<AppState>().core.clone();
+    let Some(rx) = core.notify_rx.lock().unwrap().take() else { return };
+    let mut tracker = notify::Tracker::default();
+    loop {
+        let mut notes = match rx.recv_timeout(Duration::from_secs(1)) {
+            Ok(input) => tracker.input(input, Instant::now()),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Vec::new(),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+        };
+        notes.extend(tracker.tick(Instant::now()));
+        let s = core.settings();
+        if notes.is_empty() || !s.notify_listeners {
+            continue;
+        }
+        let t = i18n::get(s.resolved_lang());
+        for n in notes {
+            let (title, total, sound) = match &n {
+                notify::Note::Joined { name, total } => ((t.joined)(name), *total, true),
+                notify::Note::Left { name, total } => ((t.left)(name), *total, false),
+            };
+            let h = app.clone();
+            notify::show(&app_id, &title, &(t.listeners)(total), sound, move || show_popup(&h, None));
+        }
+    }
+}
+
 fn build_menu<R: Runtime>(app: &AppHandle<R>, lang: &str, live: bool) -> tauri::Result<Menu<R>> {
     let t = i18n::get(lang);
     let open = MenuItem::with_id(app, "open", t.open, true, None::<&str>)?;
@@ -778,6 +814,21 @@ fn main() {
             std::thread::Builder::new().name("media".into()).spawn(move || media_loop(c2, force_meta))?;
             tauri::async_runtime::spawn(net::run(core.clone()));
             tauri::async_runtime::spawn(change_loop(app.handle().clone()));
+
+            let app_id = app.config().identifier.clone();
+            #[cfg(windows)]
+            {
+                // Toasts of an app without an installer need a registered name and icon.
+                let icon = dir.join("notify-icon.png");
+                let _ = std::fs::create_dir_all(&dir);
+                if std::fs::write(&icon, include_bytes!("../icons/128x128.png")).is_ok() {
+                    if let Err(e) = notify::register(&app_id, &icon) {
+                        log::warn!("notification registration: {e}");
+                    }
+                }
+            }
+            let h = app.handle().clone();
+            std::thread::Builder::new().name("notify".into()).spawn(move || notify_loop(h, app_id))?;
 
             // First run (nothing configured yet): open the popup so the settings are found.
             if core.settings().server.is_empty() || std::env::var("ONAIR_SHOW").is_ok() {

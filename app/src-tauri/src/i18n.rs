@@ -9,6 +9,9 @@ pub struct Tr {
     pub off_air: &'static str,
     pub on_air: &'static str,
     pub listeners: fn(usize) -> String,
+    /// Notification titles.
+    pub joined: fn(&str) -> String,
+    pub left: fn(&str) -> String,
 }
 
 fn plural_slav(n: usize, one: &str, few: &str, many: &str) -> String {
@@ -32,6 +35,8 @@ static UK: Tr = Tr {
     off_air: "не в ефірі",
     on_air: "в ефірі",
     listeners: |n| plural_slav(n, "слухач", "слухачі", "слухачів"),
+    joined: |n| format!("{n} слухає ефір"),
+    left: |n| format!("{n} більше не слухає"),
 };
 static RU: Tr = Tr {
     open: "Открыть",
@@ -42,6 +47,8 @@ static RU: Tr = Tr {
     off_air: "не в эфире",
     on_air: "в эфире",
     listeners: |n| plural_slav(n, "слушатель", "слушателя", "слушателей"),
+    joined: |n| format!("{n} слушает эфир"),
+    left: |n| format!("{n} больше не слушает"),
 };
 static EN: Tr = Tr {
     open: "Open",
@@ -52,6 +59,8 @@ static EN: Tr = Tr {
     off_air: "off air",
     on_air: "on air",
     listeners: |n| if n == 1 { "1 listener".into() } else { format!("{n} listeners") },
+    joined: |n| format!("{n} is listening"),
+    left: |n| format!("{n} stopped listening"),
 };
 
 pub fn get(lang: &str) -> &'static Tr {

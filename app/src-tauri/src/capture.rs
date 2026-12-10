@@ -220,6 +220,7 @@ fn run_app(out: &mut Out, pid: u32, stop: &AtomicBool) -> Ended {
 /// Listeners should not depend on how loud the host listens, so undo it: an app at
 /// 25 % is sent 4x louder (what it plays at 100 %). Capped so a nearly silent slider
 /// doesn't turn noise into a roar.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn gain_for_volume(volume: f32) -> f32 {
     if !(volume > 0.0) {
         return 1.0; // muted / unknown: nothing to restore
