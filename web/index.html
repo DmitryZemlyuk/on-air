@@ -352,13 +352,22 @@ async function connect() {
   };
   try {
     await pc.setRemoteDescription({ type: 'offer', sdp });
-    await pc.setLocalDescription(await pc.createAnswer());
+    await pc.setLocalDescription(stereoAnswer(await pc.createAnswer()));
     await new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && res()); setTimeout(res, 2500); });
     const a = await fetch(api('/api/answer', '&id=' + encodeURIComponent(id)), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sdp: pc.localDescription.sdp }) });
     if (!a.ok) throw new Error('answer ' + a.status);
   } catch { if (pc === S.pc) { message('err'); scheduleRetry(); } return; }
   // no data channel within 10 s => something is blocking UDP
   setTimeout(() => { if (pc === S.pc && (!S.dc || S.dc.readyState !== 'open')) { message('err'); scheduleRetry(); } }, 10000);
+}
+
+// Browsers answer Opus without stereo=1 and then decode the stream as mono.
+function stereoAnswer(desc) {
+  const pt = (desc.sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/i) || [])[1];
+  if (!pt) return desc;
+  const sdp = desc.sdp.replace(new RegExp('(a=fmtp:' + pt + ' [^\\r\\n]*)'), (line) =>
+    /stereo=1/.test(line) ? line : line + ';stereo=1;sprop-stereo=1');
+  return { type: desc.type, sdp };
 }
 
 function onMsg(m) {

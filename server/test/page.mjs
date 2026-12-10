@@ -35,6 +35,8 @@ const url = `http://127.0.0.1:${WEB}/#s=127.0.0.1:${PORT}&k=${key}`;
 
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'ru-RU' });
 const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+let answerSdp = '';
+page.on('request', (r) => { if (r.url().includes('/api/answer')) answerSdp = JSON.parse(r.postData() || '{}').sdp || ''; });
 await page.goto(url);
 ok(await page.isVisible('#v-join'), 'join form shown first');
 await page.screenshot({ path: `${shots}/1-join.png` });
@@ -49,6 +51,7 @@ ws.send(JSON.stringify({ type: 'meta', show: true, host: 'Дмитрий', app: 
 ws.send(JSON.stringify({ type: 'cover', mime: 'image/png', data: png.toString('base64') }));
 await sleep(2500);
 ok(await page.isVisible('#v-player'), 'player shown when live');
+ok(/a=fmtp:\d+ [^\r\n]*stereo=1/.test(answerSdp), 'answer asks for stereo Opus');
 ok((await page.textContent('#title')) === 'Северное сияние', 'title rendered');
 ok((await page.textContent('#src')).includes('Дмитрий транслирует из Spotify'), 'source line rendered');
 ok(await page.isVisible('#prog'), 'progress visible');
