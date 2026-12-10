@@ -7,7 +7,7 @@ import { WebSocketServer } from 'ws';
 import { RTCPeerConnection, MediaStreamTrack, RTCRtpCodecParameters, RtpHeader, RtpPacket } from 'werift';
 
 const env = process.env;
-const PORT = Number(env.PORT || 8080);
+const PORT = Number(env.PORT || 8880);
 const ADMIN_TOKEN = env.ADMIN_TOKEN || '';
 const PUBLIC_IP = env.PUBLIC_IP || '';
 const ICE_MIN = Number(env.ICE_PORT_MIN || 40000);

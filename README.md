@@ -28,7 +28,7 @@ mkdir -p data && sudo chown 1000:1000 data
 docker compose up -d --build
 ```
 
-Open TCP `PORT` (8080 by default) and the UDP range `ICE_PORT_MIN`–`ICE_PORT_MAX` (40000–40100 by default) in the firewall.
+Open TCP `PORT` (8880 by default) and the UDP range `ICE_PORT_MIN`–`ICE_PORT_MAX` (40000–40100 by default) in the firewall.
 
 ## App
 

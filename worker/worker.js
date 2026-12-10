@@ -1,5 +1,6 @@
 // Cloudflare Worker: HTTPS/WSS front for the On Air server.
-// Set the UPSTREAM variable (Settings -> Variables), e.g. http://clockweather-srv.dynv6.net:8080
+// Set the UPSTREAM variable (Settings -> Variables), e.g. http://your-server.example.com:8880
+// (Workers can reach plain HTTP only on ports 80, 8080, 8880, 2052, 2082, 2086, 2095.)
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
