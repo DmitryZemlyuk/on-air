@@ -1,34 +1,39 @@
-//! Turns captured samples into a steady stream of 20 ms Opus frames.
+//! Turns captured samples into 20 ms frames for Opus.
 //!
-//! Application loopback delivers nothing while the app is silent and sometimes delivers
-//! in bursts. Listeners need a frame every 20 ms, so the pacer follows a wall clock:
-//! it sends captured audio when it has a full frame, fills real gaps with silence, and
-//! drops the oldest audio when too much has piled up (keeps the delay low).
+//! The sound card's clock, not the PC's, sets the pace: every full frame is sent as
+//! soon as it is captured. (Pacing by the PC clock meant the two clocks slowly drifted
+//! apart, and every few minutes a bit of audio was cut or a bit of silence was
+//! inserted – a short stutter for listeners.) Listeners' browsers absorb small bursts
+//! and drift on their own.
+//!
+//! Application loopback delivers nothing at all while an app is silent, so when no
+//! audio has come for a while, silent frames keep the stream going at the PC's pace.
 
 use std::collections::VecDeque;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 pub const RATE: u32 = 48_000;
 pub const CHANNELS: usize = 2;
 /// Samples per channel in one 20 ms frame.
 pub const FRAME: usize = 960;
 const FRAME_LEN: usize = FRAME * CHANNELS;
-/// Gap (in frames) after which silence is inserted.
-const STARVE_FRAMES: u64 = 3;
-/// More than this much buffered audio (samples, interleaved) is trimmed...
-const MAX_BUFFERED: usize = FRAME_LEN * 6; // 120 ms
-/// ...down to this.
-const KEEP_BUFFERED: usize = FRAME_LEN * 2; // 40 ms
+/// No audio for this long: the app is silent, send silence.
+const SILENCE_AFTER: Duration = Duration::from_millis(200);
+/// A backlog this large means something stalled for a long time: keep only the newest.
+const MAX_BUFFERED: usize = FRAME_LEN * 50; // 1 s
+const KEEP_BUFFERED: usize = FRAME_LEN * 5; // 100 ms
 
 pub struct Pacer {
     buf: VecDeque<f32>,
-    start: Instant,
-    sent: u64,
+    /// When the last frame was sent.
+    last_out: Instant,
+    /// Silent frames sent since `last_out` was set by real audio.
+    idle_sent: u64,
 }
 
 impl Pacer {
     pub fn new(now: Instant) -> Self {
-        Pacer { buf: VecDeque::with_capacity(MAX_BUFFERED * 2), start: now, sent: 0 }
+        Pacer { buf: VecDeque::with_capacity(FRAME_LEN * 8), last_out: now, idle_sent: 0 }
     }
 
     /// Adds interleaved stereo samples.
@@ -41,26 +46,32 @@ impl Pacer {
         }
     }
 
-    /// Frames due by `now` (each FRAME_LEN interleaved samples).
+    /// Frames ready to send (each FRAME_LEN interleaved samples).
     pub fn take_due(&mut self, now: Instant) -> Vec<Vec<f32>> {
-        let due = now.duration_since(self.start).as_millis() as u64 / 20 + 1;
-        // After a long stall (sleep, debugger) don't try to catch up a backlog.
-        if due > self.sent + 50 {
-            self.sent = due - 1;
-        }
         let mut out = Vec::new();
-        while self.sent < due {
-            if self.buf.len() >= FRAME_LEN {
-                out.push(self.buf.drain(..FRAME_LEN).collect());
-            } else if self.sent + STARVE_FRAMES <= due {
-                // Nothing (or a partial frame) for a while: the app is silent.
-                let mut f: Vec<f32> = self.buf.drain(..).collect();
-                f.resize(FRAME_LEN, 0.0);
-                out.push(f);
-            } else {
-                break;
-            }
-            self.sent += 1;
+        while self.buf.len() >= FRAME_LEN {
+            out.push(self.buf.drain(..FRAME_LEN).collect());
+        }
+        if !out.is_empty() {
+            self.last_out = now;
+            self.idle_sent = 0;
+            return out;
+        }
+        let idle = now.saturating_duration_since(self.last_out);
+        if idle < SILENCE_AFTER {
+            return out;
+        }
+        // Silence at the PC's pace from the last real frame on (the first ones in a
+        // burst, so the timeline has no hole).
+        let due = idle.as_millis() as u64 / 20;
+        if due > self.idle_sent + 50 {
+            self.idle_sent = due - 1; // after a long stall don't burst seconds of silence
+        }
+        while self.idle_sent < due {
+            let mut f: Vec<f32> = self.buf.drain(..).collect(); // a partial frame, if any
+            f.resize(FRAME_LEN, 0.0);
+            out.push(f);
+            self.idle_sent += 1;
         }
         out
     }
@@ -96,40 +107,48 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn steady_audio_passes_through() {
+    fn captured_audio_passes_through_whatever_the_timing() {
         let t0 = Instant::now();
         let mut p = Pacer::new(t0);
         let mut total = 0;
-        for i in 0..50u64 {
-            p.push(&vec![0.5; FRAME_LEN / 2]); // 10 ms chunks
-            p.push(&vec![0.5; FRAME_LEN / 2]);
-            let f = p.take_due(t0 + Duration::from_millis(i * 20 + 5));
-            assert!(f.iter().all(|f| f.len() == FRAME_LEN));
+        // Irregular delivery: 10 ms, 30 ms, 70 ms chunks, checked at odd moments.
+        for (i, ms) in [10usize, 30, 70, 10, 10, 50, 20].iter().cycle().take(70).enumerate() {
+            p.push(&vec![0.5; FRAME_LEN * ms / 20]);
+            let f = p.take_due(t0 + Duration::from_millis(i as u64 * 13));
+            assert!(f.iter().all(|f| f.len() == FRAME_LEN && peak(f) > 0.0));
             total += f.len();
         }
-        assert_eq!(total, 50);
+        let pushed: usize = [10usize, 30, 70, 10, 10, 50, 20].iter().cycle().take(70).sum::<usize>() / 20;
+        assert_eq!(total, pushed, "nothing cut, no silence inserted");
     }
 
     #[test]
-    fn silence_fills_gaps_but_not_jitter() {
+    fn silence_only_when_the_app_is_quiet() {
         let t0 = Instant::now();
         let mut p = Pacer::new(t0);
-        // 30 ms late is jitter: wait.
-        assert_eq!(p.take_due(t0 + Duration::from_millis(30)).len(), 0);
-        // 60 ms with nothing: the frames overdue by 40 ms or more become silence.
-        let f = p.take_due(t0 + Duration::from_millis(60));
-        assert_eq!(f.len(), 2);
+        p.push(&vec![0.5; FRAME_LEN]);
+        assert_eq!(p.take_due(t0).len(), 1);
+        // A late delivery (150 ms) is not silence.
+        assert!(p.take_due(t0 + Duration::from_millis(150)).is_empty());
+        // 300 ms without audio: 15 silent frames, keeping the timeline whole.
+        let f = p.take_due(t0 + Duration::from_millis(300));
+        assert_eq!(f.len(), 15);
         assert!(f.iter().all(|f| peak(f) == 0.0));
+        // Then one more every 20 ms.
+        assert_eq!(p.take_due(t0 + Duration::from_millis(340)).len(), 2);
+        // Audio is back: sent right away, silence stops.
+        p.push(&vec![0.5; FRAME_LEN]);
+        assert_eq!(p.take_due(t0 + Duration::from_millis(345)).len(), 1);
+        assert!(p.take_due(t0 + Duration::from_millis(400)).is_empty());
     }
 
     #[test]
-    fn backlog_is_trimmed() {
+    fn huge_backlog_is_trimmed() {
         let t0 = Instant::now();
         let mut p = Pacer::new(t0);
-        p.push(&vec![0.1; FRAME_LEN * 20]);
+        p.push(&vec![0.1; FRAME_LEN * 200]);
         assert!(p.buf.len() <= KEEP_BUFFERED);
-        let f = p.take_due(t0 + Duration::from_millis(5));
-        assert_eq!(f.len(), 1);
+        assert_eq!(p.take_due(t0).len(), 5);
     }
 
     #[test]
@@ -137,7 +156,7 @@ mod tests {
         let t0 = Instant::now();
         let mut p = Pacer::new(t0);
         let f = p.take_due(t0 + Duration::from_secs(10));
-        assert!(f.len() <= 3, "{}", f.len());
+        assert!(f.len() <= 1, "{}", f.len());
     }
 
     #[test]

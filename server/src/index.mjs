@@ -49,6 +49,16 @@ let seq = crypto.randomInt(0, 65535);
 let ts = crypto.randomInt(0, 2 ** 31);
 let lastFrameAt = 0;
 
+// Late audio from the PC (network stalls on the way to the server), summarised in
+// the log once a minute: tells listener stutters caused upstream from local ones.
+let stalls = { count: 0, max: 0, total: 0 };
+function noteStall(ms) { stalls.count++; stalls.total += ms; stalls.max = Math.max(stalls.max, ms); }
+setInterval(() => {
+  if (!stalls.count) return;
+  log(`ingest: ${stalls.count} late burst(s) in the last minute, longest ${stalls.max} ms, ${stalls.total} ms in all`);
+  stalls = { count: 0, max: 0, total: 0 };
+}, 60000).unref();
+
 /** @type {Map<string, {pc: RTCPeerConnection, dc: any, name: string, since: number, connected: boolean, timer: any}>} */
 const listeners = new Map();
 
@@ -104,8 +114,13 @@ function dropAllListeners(reason) { for (const id of [...listeners.keys()]) drop
 function onOpusFrame(buf) {
   if (!live || buf.length === 0 || buf.length > 1500) return;
   const now = Date.now();
-  // after a long gap, jump the timestamp so receivers resync instead of stretching
-  if (lastFrameAt && now - lastFrameAt > 200) ts = (ts + Math.round((now - lastFrameAt) * 48)) >>> 0;
+  const gap = lastFrameAt ? now - lastFrameAt : 0;
+  // A real break (the stream was stopped and started again): jump the timestamp so
+  // receivers resync. A short stall on the way from the PC is NOT a break: those
+  // frames are late, not missing, and keep their place in the timeline – receivers
+  // absorb them in their buffer instead of hearing a hole and then rushed audio.
+  if (gap > 2000) ts = (ts + Math.round(gap * 48)) >>> 0;
+  else if (gap > 250) noteStall(gap);
   lastFrameAt = now;
   const header = new RtpHeader({ payloadType: 111, sequenceNumber: seq, timestamp: ts, ssrc: 1, marker: false });
   seq = (seq + 1) & 0xffff;

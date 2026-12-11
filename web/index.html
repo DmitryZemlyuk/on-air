@@ -352,7 +352,14 @@ async function connect() {
   const { id, sdp } = await r.json();
   const pc = new RTCPeerConnection();
   S.pc = pc; S.id = id;
-  pc.ontrack = (e) => { S.audio.srcObject = e.streams[0] || new MediaStream([e.track]); S.audio.muted = S.paused; S.audio.play().catch(() => { S.paused = true; S.audio.muted = true; renderState(); }); };
+  pc.ontrack = (e) => {
+    // Keep ~0.3 s of audio in hand: a short hiccup on the network (or on the host's
+    // upload) is then absorbed instead of heard as a gap. Browsers default to ~40 ms.
+    try {
+      if ('jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 300;
+      else if ('playoutDelayHint' in e.receiver) e.receiver.playoutDelayHint = 0.3;
+    } catch {}
+    S.audio.srcObject = e.streams[0] || new MediaStream([e.track]); S.audio.muted = S.paused; S.audio.play().catch(() => { S.paused = true; S.audio.muted = true; renderState(); }); };
   pc.ondatachannel = (e) => { S.dc = e.channel; e.channel.onmessage = (ev) => { try { onMsg(JSON.parse(ev.data)); } catch {} }; };
   pc.onconnectionstatechange = () => {
     if (pc !== S.pc) return;
